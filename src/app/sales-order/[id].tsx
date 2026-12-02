@@ -49,7 +49,7 @@ const HEADER_PILL: Record<string, { bg: string; text: string }> = {
   DRAFT: { bg: 'bg-amber-500/20', text: 'text-amber-200' },
   APPROVED: { bg: 'bg-indigo-500/30', text: 'text-indigo-100' },
   DELIVERED: { bg: 'bg-emerald-500/20', text: 'text-emerald-200' },
-  CANCELLED: { bg: 'bg-white/10', text: 'text-slate-200' },
+  CANCELLED: { bg: 'bg-glass/10', text: 'text-slate-200' },
 };
 
 export default function SalesOrderDetailsScreen() {

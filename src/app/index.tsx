@@ -27,6 +27,7 @@ import {
   getToken,
   login,
   saveRememberedPassword,
+  verifyTwoFactor,
 } from '@/services/auth';
 
 const logo = require('@/assets/images/Rtech-logo.png');
@@ -47,6 +48,10 @@ export default function LoginScreen() {
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [booting, setBooting] = useState(true);
+  // 2FA step (website parity): challenge token lives in memory only, never stored or logged
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [otp, setOtp] = useState('');
+  const [useRecovery, setUseRecovery] = useState(false);
 
   // Redirect if already authenticated; restore a remembered password.
   useEffect(() => {
@@ -84,15 +89,17 @@ export default function LoginScreen() {
 
     try {
       setLoading(true);
-      await login(trimmedEmail, password);
+      const res = await login(trimmedEmail, password);
 
-      if (rememberMe) {
-        await saveRememberedPassword(trimmedEmail, password);
-      } else {
-        await clearRememberedPassword();
+      // 2FA enabled → second step before any session is stored
+      if ('twoFactorRequired' in res) {
+        setChallenge(res.challengeToken);
+        setOtp('');
+        setUseRecovery(false);
+        return;
       }
 
-      router.replace('/dashboard');
+      await finishLogin(trimmedEmail);
     } catch (err: any) {
       // Distinguish a real 401 from a transport failure — without this, a blocked
       // request reads as "bad password" and sends you hunting the wrong bug.
@@ -106,6 +113,55 @@ export default function LoginScreen() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const finishLogin = async (trimmedEmail: string) => {
+    if (rememberMe) {
+      await saveRememberedPassword(trimmedEmail, password);
+    } else {
+      await clearRememberedPassword();
+    }
+    router.replace('/dashboard');
+  };
+
+  const handleVerify = async () => {
+    if (!challenge) return;
+    const value = otp.trim();
+    if (!value) {
+      Toast.show({ type: 'error', text1: useRecovery ? 'Recovery code is required' : 'Authentication code is required' });
+      return;
+    }
+    if (!useRecovery && !/^\d{6}$/.test(value)) {
+      Toast.show({ type: 'error', text1: 'Enter the 6-digit code from your authenticator app' });
+      return;
+    }
+    try {
+      setLoading(true);
+      await verifyTwoFactor(challenge, value, useRecovery);
+      setChallenge(null);
+      setOtp('');
+      await finishLogin(email.trim().toLowerCase());
+    } catch (err: any) {
+      const message: string = err?.response?.data?.message ?? '';
+      // Expired / invalid challenge → back to the password step (same as the website)
+      if (/expired|sign in again|cannot sign in/i.test(message)) setChallenge(null);
+      setOtp('');
+      Toast.show({
+        type: 'error',
+        text1: 'Verification failed',
+        text2: err?.response
+          ? message || `HTTP ${err.response.status}`
+          : `Cannot reach ${API_URL} (${err?.message ?? 'network error'})`,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cancelTwoFactor = () => {
+    setChallenge(null);
+    setOtp('');
+    setUseRecovery(false);
   };
 
   if (booting) {
@@ -187,6 +243,52 @@ export default function LoginScreen() {
                     </Text>
                   </View>
 
+                  {challenge ? (
+                  <View className="gap-5">
+                    <View className="flex-row items-center gap-2 rounded-2xl bg-indigo-50 p-3">
+                      <Feather name="shield" size={16} color="#4f46e5" />
+                      <Text className="flex-1 text-xs text-indigo-800">
+                        {useRecovery
+                          ? 'Enter one of your saved recovery codes. Each code works once.'
+                          : 'Enter the 6-digit code from your authenticator app.'}
+                      </Text>
+                    </View>
+                    <InputField
+                      label={useRecovery ? 'Recovery code' : 'Authentication code'}
+                      icon="key"
+                      value={otp}
+                      onChangeText={setOtp}
+                      placeholder={useRecovery ? 'Recovery code' : '6-digit code'}
+                      keyboardType={useRecovery ? 'default' : 'number-pad'}
+                      autoCapitalize="none"
+                      autoComplete="one-time-code"
+                      textContentType="oneTimeCode"
+                      maxLength={useRecovery ? 64 : 6}
+                      returnKeyType="go"
+                      onSubmitEditing={handleVerify}
+                    />
+                    <PrimaryButton
+                      label="Verify"
+                      loadingLabel="Verifying…"
+                      loading={loading}
+                      onPress={handleVerify}
+                    />
+                    <View className="flex-row items-center justify-between">
+                      <Text
+                        className="text-sm font-semibold text-indigo-600"
+                        onPress={() => {
+                          setUseRecovery((v) => !v);
+                          setOtp('');
+                        }}
+                      >
+                        {useRecovery ? 'Use authenticator code' : 'Use a recovery code'}
+                      </Text>
+                      <Text className="text-sm text-slate-500" onPress={cancelTwoFactor}>
+                        Back to login
+                      </Text>
+                    </View>
+                  </View>
+                  ) : (
                   <View className="gap-5">
                     <InputField
                       label="Email"
@@ -238,6 +340,7 @@ export default function LoginScreen() {
                       onPress={handleLogin}
                     />
                   </View>
+                  )}
 
                   <View className="mt-8 border-t border-slate-200 pt-6">
                     <View className="flex-row items-center justify-center gap-2">

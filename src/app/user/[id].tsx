@@ -112,7 +112,7 @@ export default function UserDetailsScreen() {
       >
         {user ? (
           <View className="mt-4 flex-row items-center gap-4">
-            <View className="h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-white/10">
+            <View className="h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-glass/10">
               <Text className="text-2xl font-black text-white">
                 {(user.name || '?').charAt(0).toUpperCase()}
               </Text>

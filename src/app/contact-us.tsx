@@ -118,14 +118,14 @@ export default function ContactUsScreen() {
         <View className="mt-4 flex-row gap-3">
           <Pressable
             onPress={() => openUrl(`tel:${PHONE.replace(/\s/g, '')}`)}
-            className="flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 py-2.5 active:opacity-80"
+            className="flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-white/20 bg-glass/10 py-2.5 active:opacity-80"
           >
             <Feather name="phone" size={15} color="#ffffff" />
             <Text className="text-xs font-semibold text-white">Call</Text>
           </Pressable>
           <Pressable
             onPress={() => openUrl(`mailto:${EMAIL}`)}
-            className="flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 py-2.5 active:opacity-80"
+            className="flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-white/20 bg-glass/10 py-2.5 active:opacity-80"
           >
             <Feather name="mail" size={15} color="#ffffff" />
             <Text className="text-xs font-semibold text-white">Email</Text>

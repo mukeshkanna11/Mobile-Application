@@ -5,12 +5,14 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { MD3LightTheme, PaperProvider } from 'react-native-paper';
+import { useEffect, useState } from 'react';
+import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 
+import RtsAssistant from '@/components/ui/RtsAssistant';
 import SupportChatWidget from '@/components/ui/SupportChatWidget';
+import { initAppTheme, useAppTheme } from '@/hooks/use-app-theme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -20,6 +22,14 @@ const paperTheme = {
     ...MD3LightTheme.colors,
     primary: '#4f46e5',
     secondary: '#9333ea',
+  },
+};
+const paperDarkTheme = {
+  ...MD3DarkTheme,
+  colors: {
+    ...MD3DarkTheme.colors,
+    primary: '#818cf8',
+    secondary: '#c084fc',
   },
 };
 
@@ -33,18 +43,25 @@ export default function RootLayout() {
     ...MaterialCommunityIcons.font,
   });
 
+  // Restore the saved Light / Dark / System preference before the first screen paints
+  const [themeReady, setThemeReady] = useState(false);
+  useEffect(() => {
+    initAppTheme().finally(() => setThemeReady(true));
+  }, []);
+  const { isDark, screenBg } = useAppTheme();
+
   useEffect(() => { 
-    if (fontsReady || fontError) SplashScreen.hideAsync();
-  }, [fontsReady, fontError]);
+    if ((fontsReady || fontError) && themeReady) SplashScreen.hideAsync();
+  }, [fontsReady, fontError, themeReady]);
 
   // Don't block forever if a web font stalls: proceed on load OR error.
-  if (!fontsReady && !fontError) return null;
+  if ((!fontsReady && !fontError) || !themeReady) return null;
 
   return (
     <SafeAreaProvider>
-      <PaperProvider theme={paperTheme}>
-        <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+      <PaperProvider theme={isDark ? paperDarkTheme : paperTheme}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: screenBg } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="client/[id]" options={{ animation: 'slide_from_right' }} />
@@ -95,8 +112,11 @@ export default function RootLayout() {
         </Stack>
         {/* Global floating support chat (web ChatSupportWidget); hidden on login. */}
         <SupportChatWidget />
+        {/* RTS AI Assistant (rule-based /rts/command, no Claude) — floats above the Help Desk button */}
+        <RtsAssistant />
         <Toast />
       </PaperProvider>
     </SafeAreaProvider>
   );
 }
+  

@@ -144,7 +144,7 @@ export default function CrmAutomationListScreen() {
             ['Draft / Paused', stats.draftPaused],
             ['Runs', stats.executions],
           ].map(([label, value]) => (
-            <View key={label} className="flex-1 rounded-2xl border border-white/10 bg-white/10 p-3">
+            <View key={label} className="flex-1 rounded-2xl border border-white/10 bg-glass/10 p-3">
               <Text className="text-[11px] text-slate-300">{label}</Text>
               <Text className="mt-0.5 text-lg font-bold text-white">{value}</Text>
             </View>

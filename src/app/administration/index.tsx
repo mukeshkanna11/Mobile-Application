@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import EnterpriseHeader from '@/components/ui/EnterpriseHeader';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 type FeatherName = keyof typeof Feather.glyphMap;
 
@@ -26,10 +27,19 @@ const ADMIN_ENTRIES: AdminEntry[] = [
     color: '#0891b2',
     go: () => router.push('/administration/audit-logs'),
   },
+  {
+    label: 'Settings',
+    description: 'Workspace notifications, security policy, integrations, AI and backups.',
+    icon: 'settings',
+    tint: 'bg-slate-100',
+    color: '#475569',
+    go: () => router.push('/settings'),
+  },
 ];
 
 /** Administration hub — More → Administration → Audit Logs. */
 export default function AdministrationHomeScreen() {
+  const theme = useAppTheme();
   return (
     <SafeAreaView className="flex-1 bg-slate-50" edges={['top']}>
       <EnterpriseHeader
@@ -56,7 +66,7 @@ export default function AdministrationHomeScreen() {
             <View
               className={`h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${entry.tint}`}
             >
-              <Feather name={entry.icon} size={22} color={entry.color} />
+              <Feather name={entry.icon} size={22} color={theme.icon(entry.color)} />
             </View>
 
             <View className="ml-3 min-w-0 flex-1">

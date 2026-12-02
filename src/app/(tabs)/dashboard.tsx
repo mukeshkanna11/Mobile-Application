@@ -187,7 +187,7 @@ function Empty({ icon, title, subtitle }: { icon: FeatherName; title: string; su
 
 function HeroStat({ label, value, accent }: { label: string; value: string; accent: string }) {
   return (
-    <View style={{ flexBasis: '47%', flexGrow: 1 }} className="rounded-2xl border border-white/10 bg-white/10 p-4">
+    <View style={{ flexBasis: '47%', flexGrow: 1 }} className="rounded-2xl border border-white/10 bg-glass/10 p-4">
       <Text className="text-xs text-slate-300">{label}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} className={`mt-1.5 text-xl font-bold ${accent}`}>
         {value}
@@ -387,7 +387,7 @@ export default function DashboardScreen() {
               <Feather name="bar-chart-2" size={24} color="white" />
             </LinearGradient>
             <View className="ml-3 min-w-0 flex-1">
-              <View className="flex-row items-center self-start rounded-full border border-white/10 bg-white/10 px-2.5 py-1">
+              <View className="flex-row items-center self-start rounded-full border border-white/10 bg-glass/10 px-2.5 py-1">
                 <View className="mr-1.5 h-2 w-2 rounded-full bg-green-400" />
                 <Text className="text-[10px] font-semibold uppercase tracking-wider text-white">
                   ReadyTech Executive Overview
@@ -400,7 +400,7 @@ export default function DashboardScreen() {
               hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel="Open menu"
-              className="h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/10 active:opacity-80"
+              className="h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-glass/10 active:opacity-80"
             >
               <Feather name="menu" size={18} color="white" />
             </Pressable>
@@ -411,7 +411,7 @@ export default function DashboardScreen() {
             procurement in one place.
           </Text>
 
-          <View className="mt-4 self-start rounded-2xl border border-white/10 bg-white/10 px-3 py-2">
+          <View className="mt-4 self-start rounded-2xl border border-white/10 bg-glass/10 px-3 py-2">
             <Text className="text-xs text-slate-400">Last Synced</Text>
             <Text className="text-sm font-semibold text-white">{d.syncedAt.toLocaleString()}</Text>
           </View>

@@ -7,10 +7,19 @@ import EnterpriseHeader from '@/components/ui/EnterpriseHeader';
 import FormField from '@/components/ui/FormField';
 import { ActionButton, Banner, Card, Rows, StatusChip, fmtDate } from '@/components/ui/IntegrationUI';
 import { LoadingState, MessageState } from '@/components/ui/StateView';
-import { apiMessage, connectWhatsApp, disconnectWhatsApp } from '@/services/integrations';
+import {
+  apiMessage,
+  assertOAuthOk,
+  completeEmbeddedSignup,
+  connectWhatsApp,
+  disconnectWhatsApp,
+  embeddedSignupPageUrl,
+  fetchEmbeddedSignupConfig,
+  openOAuth,
+} from '@/services/integrations';
 import { fetchMetaStatus, syncWhatsAppAccount, type MetaStatus } from '@/services/meta';
 
-type Busy = '' | 'connect' | 'sync' | 'disconnect';
+type Busy = '' | 'connect' | 'signup' | 'coex' | 'sync' | 'disconnect';
 const EMPTY = { phoneNumberId: '', wabaId: '', accessToken: '' };
 
 /** WhatsApp — mobile port of web WhatsAppIntegration + WhatsAppConnection (workspace connection). */
@@ -72,6 +81,37 @@ export default function WhatsAppIntegrationScreen() {
       'Could not connect WhatsApp. Check the IDs and token.'
     );
   };
+
+  // Meta Embedded Signup — same backend flow as the website. The website's
+  // hand-off page runs Meta's web SDK and returns only the 30-second code +
+  // chosen number/WABA; the server-signed state stays in this function and the
+  // code is exchanged server-side (POST /whatsapp/embedded-signup).
+  const embeddedSignup = (coexistence: boolean) =>
+    run(
+      coexistence ? 'coex' : 'signup',
+      async () => {
+        const cfg = await fetchEmbeddedSignupConfig();
+        if (!cfg.ready || !cfg.state) {
+          const reason = cfg.blockers?.length ? cfg.blockers.join('\n') : 'WhatsApp signup is not configured on the server.';
+          throw Object.assign(new Error(reason), { response: { data: { message: reason } } });
+        }
+        const result = await openOAuth(embeddedSignupPageUrl(cfg, coexistence));
+        assertOAuthOk(result, 'WhatsApp signup did not finish.');
+        if (result?.provider !== 'whatsapp' || !result.code || !result.phoneNumberId || !result.wabaId) {
+          const msg = 'WhatsApp signup was closed before it finished.';
+          throw Object.assign(new Error(msg), { response: { data: { message: msg } } });
+        }
+        await completeEmbeddedSignup({
+          code: result.code,
+          state: cfg.state,
+          phoneNumberId: result.phoneNumberId,
+          wabaId: result.wabaId,
+          coexistence: result.coexistence === '1',
+        });
+      },
+      'WhatsApp connected',
+      'WhatsApp signup failed.'
+    );
 
   const disconnect = () =>
     Alert.alert('Disconnect WhatsApp', "Disconnect this workspace's WhatsApp number? Chats and leads are kept.", [
@@ -136,9 +176,15 @@ export default function WhatsAppIntegrationScreen() {
             </Card>
           ) : null}
 
-          <Banner tone="info" icon="info">
-            One-tap Meta Embedded Signup (including WhatsApp Business app coexistence) runs on the website, because it needs Meta&apos;s web SDK. The connection then appears here automatically.
-          </Banner>
+          <Card title={configured ? 'Change number with Meta' : 'Connect with Meta'}>
+            <Text className="mb-3 mt-1 text-xs text-slate-500">
+              Sign in with Facebook and pick your WhatsApp Business account and number. You return here automatically; no token is entered on this device.
+            </Text>
+            <View className="flex-row flex-wrap gap-2">
+              <ActionButton icon="facebook" label="Meta Embedded Signup" tone="primary" busy={busy === 'signup'} disabled={!!busy} onPress={() => embeddedSignup(false)} />
+              <ActionButton icon="smartphone" label="WhatsApp Business app" busy={busy === 'coex'} disabled={!!busy} onPress={() => embeddedSignup(true)} />
+            </View>
+          </Card>
         </ScrollView>
       )}
     </SafeAreaView>

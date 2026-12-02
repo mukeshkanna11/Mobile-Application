@@ -16,6 +16,7 @@ import {
   emptySmtp,
   fetchEmailStatus,
   openOAuth,
+  assertOAuthOk,
   saveSmtpAccount,
   setDefaultEmail,
   smtpFormError,
@@ -78,7 +79,12 @@ export default function EmailIntegrationScreen() {
     run(inbox ? `inbox:${hint}` : provider, async () => {
       const url = await emailOAuthUrl(provider, { hint, inbox });
       if (!url) throw new Error('No sign-in URL');
-      await openOAuth(url);
+      const result = await openOAuth(url);
+      assertOAuthOk(result, 'The sign-in did not finish.');
+      if (result?.connected === '1') {
+        const inboxNote = result.inbox === '0' ? ' Inbox access was not granted.' : '';
+        return `${result.email ? `${result.email} connected.` : 'Mailbox connected.'}${inboxNote}`;
+      }
     }, 'Could not start the sign-in.');
 
   // Same flow as the web "Continue": detect the provider, then OAuth or SMTP

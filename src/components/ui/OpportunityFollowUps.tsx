@@ -23,6 +23,7 @@ import {
   type FollowUpInput,
   type FollowUpStatus,
 } from '@/services/opportunities';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 type FeatherName = keyof typeof Feather.glyphMap;
 
@@ -65,6 +66,7 @@ function ActionChip({
   onPress: () => void;
   disabled: boolean;
 }) {
+  const theme = useAppTheme();
   const styles = {
     indigo: ['bg-indigo-50', 'text-indigo-600', '#4f46e5'],
     green: ['bg-emerald-50', 'text-emerald-700', '#059669'],
@@ -78,7 +80,7 @@ function ActionChip({
       hitSlop={4}
       className={`flex-row items-center rounded-full px-2.5 py-1.5 active:opacity-80 ${styles[0]} ${disabled ? 'opacity-50' : ''}`}
     >
-      <Feather name={icon} size={12} color={styles[2]} />
+      <Feather name={icon} size={12} color={theme.icon(styles[2])} />
       <Text className={`ml-1 text-[11px] font-semibold ${styles[1]}`}>{label}</Text>
     </Pressable>
   );

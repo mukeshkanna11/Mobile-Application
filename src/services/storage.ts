@@ -6,6 +6,8 @@ export const StorageKeys = {
   user: "auth.user",
   rememberPassword: "auth.rememberPassword",
   rememberEmail: "auth.rememberEmail",
+  /** Appearance preference: "light" | "dark" | "system" (kept on logout) */
+  theme: "app.theme",
 } as const;
 
 export async function setItem(key: string, value: string): Promise<void> {

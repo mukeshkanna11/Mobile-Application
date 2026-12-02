@@ -43,7 +43,7 @@ export async function getMyProfile(): Promise<MyProfile> {
 }
 
 /** PATCH /user/me — the API accepts name and phone (and avatar) only. */
-export async function updateMyProfile(patch: { name?: string; phone?: string }): Promise<MyProfile> {
+export async function updateMyProfile(patch: { name?: string; phone?: string; avatar?: string | null }): Promise<MyProfile> {
   const { data } = await API.patch('/user/me', patch);
   const profile: MyProfile = data?.data;
 

@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import EnterpriseHeader from '@/components/ui/EnterpriseHeader';
 import { LoadingState, MessageState } from '@/components/ui/StateView';
-import { openOAuth, subscribeMetaPage } from '@/services/integrations';
+import { assertOAuthOk, openOAuth, subscribeMetaPage } from '@/services/integrations';
 import {
   disconnectMeta,
   fetchMetaOAuthUrl,
@@ -17,6 +17,7 @@ import {
   syncWhatsAppAccount,
   type MetaStatus,
 } from '@/services/meta';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 type FeatherName = keyof typeof Feather.glyphMap;
 type Busy = '' | 'connect' | 'refresh' | 'disconnect' | 'wa-sync' | 'page-sub';
@@ -67,8 +68,9 @@ export default function MetaIntegrationScreen() {
       async () => {
         const url = await fetchMetaOAuthUrl();
         if (!url) throw new Error('No OAuth URL');
-        await openOAuth(url);
+        const result = await openOAuth(url);
         await load();
+        assertOAuthOk(result, 'The Meta connection did not finish.');
       },
       'Could not start the Meta connection.'
     );
@@ -314,13 +316,14 @@ export default function MetaIntegrationScreen() {
 }
 
 function StatusPill({ connected, status }: { connected: boolean; status?: string }) {
+  const theme = useAppTheme();
   const isError = !connected && status === 'error';
   const cls = connected
     ? 'border-emerald-200 bg-emerald-50'
     : isError
       ? 'border-rose-200 bg-rose-50'
       : 'border-slate-200 bg-slate-100';
-  const color = connected ? '#047857' : isError ? '#be123c' : '#475569';
+  const color = theme.icon(connected ? '#047857' : isError ? '#be123c' : '#475569');
   return (
     <View className={`flex-row items-center rounded-full border px-3 py-1.5 ${cls}`}>
       <Feather name={connected ? 'check-circle' : 'x-circle'} size={13} color={color} />
@@ -354,9 +357,10 @@ function ActionButton({
   disabled?: boolean;
   tone?: 'neutral' | 'primary' | 'danger';
 }) {
+  const theme = useAppTheme();
   const cls =
     tone === 'primary' ? 'bg-indigo-600' : tone === 'danger' ? 'bg-rose-600' : 'border border-slate-200 bg-white';
-  const color = tone === 'neutral' ? '#334155' : '#ffffff';
+  const color = theme.icon(tone === 'neutral' ? '#334155' : '#ffffff');
   return (
     <Pressable
       onPress={onPress}

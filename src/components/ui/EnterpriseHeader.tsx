@@ -52,12 +52,12 @@ export default function EnterpriseHeader({
             <Pressable
               hitSlop={10}
               onPress={handleBack}
-              className="h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 active:opacity-80"
+              className="h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-glass/10 active:opacity-80"
             >
               <Feather name="arrow-left" size={20} color="#ffffff" />
             </Pressable>
           ) : icon ? (
-            <View className="h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-white/10">
+            <View className="h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-glass/10">
               <Feather name={icon} size={22} color="#ffffff" />
             </View>
           ) : null}
@@ -108,7 +108,7 @@ export function HeaderAction({
       hitSlop={8}
       disabled={disabled}
       onPress={onPress}
-      className="h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 active:opacity-80"
+      className="h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-glass/10 active:opacity-80"
     >
       <Feather name={icon} size={18} color={color} />
     </Pressable>

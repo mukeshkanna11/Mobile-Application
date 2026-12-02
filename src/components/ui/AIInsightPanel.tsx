@@ -2,6 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 type FeatherName = keyof typeof Feather.glyphMap;
 
@@ -31,6 +32,7 @@ export default function AIInsightPanel({
   fetchInsight: (type: string) => Promise<{ insight: string; model?: string }>;
   onClose: () => void;
 }) {
+  const theme = useAppTheme();
   const [activeType, setActiveType] = useState(features[0]?.type ?? 'summary');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -89,7 +91,7 @@ export default function AIInsightPanel({
               onPress={() => run(f.type)}
               className={`flex-row items-center rounded-full px-3 py-2 ${active ? 'bg-indigo-600' : 'bg-slate-100'}`}
             >
-              <Feather name={f.icon as FeatherName} size={13} color={active ? '#fff' : '#475569'} />
+              <Feather name={f.icon as FeatherName} size={13} color={active ? '#fff' : theme.icon('#475569')} />
               <Text className={`ml-1.5 text-xs font-semibold ${active ? 'text-white' : 'text-slate-600'}`}>
                 {f.label}
               </Text>

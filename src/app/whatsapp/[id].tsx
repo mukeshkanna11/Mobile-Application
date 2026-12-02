@@ -36,6 +36,7 @@ import {
   type MessageStatus,
   type WhatsAppMessage,
 } from '@/services/whatsapp';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 const PAGE_SIZE = 30;
 /** Thread refresh while the screen is focused (webhooks land server-side). */
@@ -83,6 +84,7 @@ function Bubble({ m, conversationId }: { m: WhatsAppMessage; conversationId: str
 }
 
 export default function WhatsAppThreadScreen() {
+  const theme = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<WhatsAppMessage[]>([]);
@@ -335,7 +337,7 @@ export default function WhatsAppThreadScreen() {
                 accessibilityLabel="Attach file"
                 className="h-11 w-11 items-center justify-center rounded-full bg-slate-100 active:bg-slate-200"
               >
-                <Feather name="paperclip" size={18} color={!windowOpen ? '#cbd5e1' : '#475569'} />
+                <Feather name="paperclip" size={18} color={!windowOpen ? '#cbd5e1' : theme.icon('#475569')} />
               </Pressable>
             ) : null}
             <TextInput

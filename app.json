@@ -50,7 +50,14 @@
           }
         }
       ],
-      "@twilio/voice-react-native-sdk"
+      "@twilio/voice-react-native-sdk",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow ReadyTech CRM to use the microphone for RTS voice commands.",
+          "speechRecognitionPermission": "Allow ReadyTech CRM to recognise your RTS voice commands."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

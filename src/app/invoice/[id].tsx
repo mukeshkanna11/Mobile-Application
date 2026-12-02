@@ -19,6 +19,7 @@ import {
 } from '@/services/invoices';
 import { downloadAndShareInvoicePdf } from '@/services/pdf';
 import { goBackOr } from '@/utils/nav';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 type FeatherName = keyof typeof Feather.glyphMap;
 
@@ -38,6 +39,7 @@ function ActionPill({
   tone?: 'light' | 'primary' | 'danger' | 'success';
   busy?: boolean;
 }) {
+  const theme = useAppTheme();
   const tones = {
     light: 'bg-white border border-slate-200',
     primary: 'bg-indigo-600',
@@ -50,12 +52,12 @@ function ActionPill({
     danger: 'text-red-600',
     success: 'text-emerald-700',
   };
-  const iconColor = {
+  const iconColor = theme.icon({
     light: '#334155',
     primary: '#ffffff',
     danger: '#dc2626',
     success: '#059669',
-  }[tone];
+  }[tone]);
 
   return (
     <Pressable

@@ -1,6 +1,6 @@
-import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
+import { WEB_URL } from '@/constants/config';
 import API from '@/services/api';
 
 /**
@@ -8,11 +8,13 @@ import API from '@/services/api';
  * Integrations pages use (Frontend/src/pages/Integrations/*). Nothing new on
  * the backend; admin-only actions are enforced server-side (403).
  *
- *   Instagram  GET /meta/oauth/url?for=instagram · POST /meta/instagram/{reconnect,refresh,subscribe,disconnect}
+ *   Instagram  GET /meta/oauth/url?for=instagram · GET /meta/instagram/oauth/url
+ *              POST /meta/instagram/{reconnect,refresh,subscribe,disconnect}
  *   WhatsApp   POST /whatsapp/connect {phoneNumberId,wabaId,accessToken} · POST /whatsapp/disconnect · POST /whatsapp/sync
+ *              GET /whatsapp/embedded-signup/config · POST /whatsapp/embedded-signup
  *   Email      GET /email/status · GET /email/oauth/:provider/url · POST /email/smtp · PUT /email/accounts/:id/smtp
  *              POST /email/accounts/:id/{default,test} · DELETE /email/accounts/:id
- *   Shopify    GET /shopify/status · GET /shopify/oauth/url?shop · POST /shopify/disconnect
+ *   Shopify    GET /shopify/status · GET /shopify/oauth/url?shop · POST /shopify/oauth/complete · POST /shopify/disconnect
  *              /shopify/inventory/{locations,preview,settings,sync} · /shopify/events · POST /shopify/webhooks/register
  *   Meta Page  POST /meta/subscribe-page
  */
@@ -24,20 +26,47 @@ export const apiMessage = (err: unknown, fallback: string): string => {
 };
 
 /* --------------------------- OAuth (all providers) --------------------------- */
-/** App link the auth session listens for: mobileapplication://integrations */
-export const OAUTH_RETURN_URL = Linking.createURL('integrations');
+/**
+ * App link the backend callbacks redirect to for flows started with
+ * `?return=app` (flag kept inside the server-signed state). Fixed to match the
+ * backend constant (Backend/utils/appReturn.js) and app.json "scheme".
+ */
+export const OAUTH_RETURN_URL = 'mobileapplication://integrations';
+
+/** `?return=app`: the OAuth callback comes back to the app instead of the website */
+const APP_RETURN = { return: 'app' } as const;
+
+/** Result carried by the app link (non-secret: connected / message / Shopify completion id / WhatsApp signup code). */
+export type OAuthResult = Record<string, string>;
+
+export function parseOAuthReturn(url?: string | null): OAuthResult | null {
+  if (!url || !url.startsWith(OAUTH_RETURN_URL)) return null;
+  const query = url.split('?')[1]?.split('#')[0] ?? '';
+  const out: OAuthResult = {};
+  new URLSearchParams(query).forEach((v, k) => { out[k] = v; });
+  return out.provider ? out : null;
+}
 
 /**
  * Opens a provider sign-in in an in-app auth session. The backend callback
  * finishes the connection server-side (state is bound to this admin + workspace)
- * and then shows the web result page; closing it — or an app link back —
- * resolves this promise so the caller re-reads the real status from the API.
+ * and redirects to the app link, which closes the browser and returns its
+ * result. Closing the browser manually resolves with null. Either way the
+ * caller re-reads the real status from the API.
  */
-export async function openOAuth(url: string): Promise<void> {
+export async function openOAuth(url: string): Promise<OAuthResult | null> {
   try {
-    await WebBrowser.openAuthSessionAsync(url, OAUTH_RETURN_URL);
+    const res = await WebBrowser.openAuthSessionAsync(url, OAUTH_RETURN_URL);
+    return res.type === 'success' ? parseOAuthReturn(res.url) : null;
   } finally {
     WebBrowser.dismissAuthSession();
+  }
+}
+
+/** Throws the callback's error (connected=0) in the shape apiMessage() reads. */
+export function assertOAuthOk(result: OAuthResult | null, fallback: string): void {
+  if (result?.connected === '0') {
+    throw Object.assign(new Error(fallback), { response: { data: { message: result.message || fallback } } });
   }
 }
 
@@ -63,7 +92,13 @@ export async function fetchInstagramStatus(): Promise<InstagramStatus | null> {
 
 /** Existing Meta Facebook Login, flagged as an Instagram connect (returns to Instagram). */
 export async function instagramOAuthUrl(): Promise<string | undefined> {
-  const { data } = await API.get('/meta/oauth/url', { params: { for: 'instagram' } });
+  const { data } = await API.get('/meta/oauth/url', { params: { for: 'instagram', ...APP_RETURN } });
+  return data?.data?.url;
+}
+
+/** Direct Instagram Login (Instagram professional account, no Facebook Page needed). */
+export async function instagramLoginUrl(): Promise<string | undefined> {
+  const { data } = await API.get('/meta/instagram/oauth/url', { params: APP_RETURN });
   return data?.data?.url;
 }
 
@@ -84,6 +119,45 @@ export async function connectWhatsApp(input: { phoneNumberId: string; wabaId: st
 
 export async function disconnectWhatsApp() {
   const { data } = await API.post('/whatsapp/disconnect');
+  return data;
+}
+
+/* WhatsApp Embedded Signup — same backend flow as the website. The Facebook
+   JS SDK only runs on a web page, so the website's public hand-off page
+   (/whatsapp/mobile-signup) runs FB.login and returns Meta's 30-second code +
+   the chosen number/WABA to the app link. The server-signed state never
+   leaves the app; the code is exchanged server-side only. */
+export interface EmbeddedSignupConfig {
+  appId?: string | null;
+  configId?: string | null;
+  apiVersion?: string;
+  esVersion?: string;
+  sessionInfoVersion?: string;
+  state?: string | null;
+  ready?: boolean;
+  blockers?: string[];
+}
+
+export async function fetchEmbeddedSignupConfig(): Promise<EmbeddedSignupConfig> {
+  const { data } = await API.get('/whatsapp/embedded-signup/config');
+  return data?.data ?? {};
+}
+
+/** Public config only (no state, no token) — in the fragment, never sent to a server. */
+export function embeddedSignupPageUrl(cfg: EmbeddedSignupConfig, coexistence = false): string {
+  const hash = new URLSearchParams({
+    appId: String(cfg.appId ?? ''),
+    configId: String(cfg.configId ?? ''),
+    v: String(cfg.apiVersion ?? ''),
+    es: String(cfg.esVersion ?? ''),
+    siv: String(cfg.sessionInfoVersion ?? ''),
+    ...(coexistence ? { coex: '1' } : {}),
+  });
+  return `${WEB_URL}/whatsapp/mobile-signup#${hash}`;
+}
+
+export async function completeEmbeddedSignup(input: { code: string; state: string; phoneNumberId: string; wabaId: string; coexistence: boolean }) {
+  const { data } = await API.post('/whatsapp/embedded-signup', input);
   return data;
 }
 
@@ -129,7 +203,7 @@ export async function fetchEmailStatus(): Promise<EmailStatus> {
 /** `hint` pre-fills the provider sign-in; `inbox` adds read-only inbox access (web "Enable inbox sync"). */
 export async function emailOAuthUrl(provider: string, opts: { hint?: string; inbox?: boolean } = {}): Promise<string | undefined> {
   const { data } = await API.get(`/email/oauth/${provider}/url`, {
-    params: { ...(opts.hint ? { email: opts.hint } : {}), ...(opts.inbox ? { inbox: '1' } : {}) },
+    params: { ...(opts.hint ? { email: opts.hint } : {}), ...(opts.inbox ? { inbox: '1' } : {}), ...APP_RETURN },
   });
   return data?.data?.url;
 }
@@ -281,8 +355,27 @@ export function normalizeShopInput(input: string): string | null {
 }
 
 export async function shopifyOAuthUrl(shop: string): Promise<string | undefined> {
-  const { data } = await API.get('/shopify/oauth/url', { params: { shop } });
+  const { data } = await API.get('/shopify/oauth/url', { params: { shop, ...APP_RETURN } });
   return data?.data?.url;
+}
+
+/* Finish OAuth with THIS admin's session (server checks same user + workspace,
+   single use). Guards against completing the same id twice (auth-session
+   result + cold-start deep link). */
+const shopifyCompletions = new Map<string, Promise<string>>();
+export function completeShopifyOAuth(id: string): Promise<string> {
+  if (!/^[a-f0-9]{48}$/.test(id)) {
+    return Promise.reject(Object.assign(new Error('Invalid link'), { response: { data: { message: 'This connection link is invalid. Please tap Connect again.' } } }));
+  }
+  let pending = shopifyCompletions.get(id);
+  if (!pending) {
+    pending = API.post('/shopify/oauth/complete', { id }).then(
+      ({ data }) => data?.message || 'Shopify store connected',
+      (err) => { shopifyCompletions.delete(id); throw err; } // a failed attempt may be retried
+    );
+    shopifyCompletions.set(id, pending);
+  }
+  return pending;
 }
 
 export async function fetchShopifyLocations(): Promise<{ id: string; name: string }[]> {

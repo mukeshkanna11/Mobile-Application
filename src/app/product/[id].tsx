@@ -137,7 +137,7 @@ export default function ProductDetailsScreen() {
                 </View>
                 <View
                   className={`rounded-full px-2.5 py-1 ${
-                    isActive ? 'bg-emerald-500/20' : 'bg-white/10'
+                    isActive ? 'bg-emerald-500/20' : 'bg-glass/10'
                   }`}
                 >
                   <Text

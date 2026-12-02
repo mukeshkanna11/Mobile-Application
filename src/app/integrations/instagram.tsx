@@ -8,6 +8,8 @@ import { ActionButton, Banner, Card, Rows, StatusChip, fmtDate } from '@/compone
 import { LoadingState, MessageState } from '@/components/ui/StateView';
 import {
   apiMessage,
+  assertOAuthOk,
+  instagramLoginUrl,
   disconnectInstagram,
   fetchInstagramStatus,
   instagramOAuthUrl,
@@ -18,7 +20,7 @@ import {
   type InstagramStatus,
 } from '@/services/integrations';
 
-type Busy = '' | 'connect' | 'check' | 'sub' | 'disc';
+type Busy = '' | 'connect' | 'iglogin' | 'check' | 'sub' | 'disc';
 
 const STATE_TEXT = {
   ok: 'Connected',
@@ -75,18 +77,26 @@ export default function InstagramIntegrationScreen() {
     }
   };
 
+  // Sign-in in the auth session; the callback returns to the app, then the status is re-read
+  const oauthConnect = (key: Busy, getUrl: () => Promise<string | undefined>, hint: string) =>
+    run(key, async () => {
+      const url = await getUrl();
+      if (!url) throw new Error('No OAuth URL');
+      assertOAuthOk(await openOAuth(url), 'Instagram connection failed');
+      const s = await load();
+      if (s?.connected) Alert.alert('Instagram', 'Instagram account connected');
+      else if (s) setError(s.lastError || hint);
+    }, '');
+
   // Page already linked → server-side reconnect; otherwise Facebook Login for Instagram (returns to the app)
   const connect = () =>
     ig?.pageReconnectable
       ? run('connect', reconnectInstagramPage, 'Instagram reconnected', true)
-      : run('connect', async () => {
-          const url = await instagramOAuthUrl();
-          if (!url) throw new Error('No OAuth URL');
-          await openOAuth(url);
-          const s = await load();
-          if (s?.connected) Alert.alert('Instagram', 'Instagram account connected');
-          else if (s) setError(s.lastError || 'Instagram is not connected yet. Make sure you granted access to your Page and its Instagram account.');
-        }, '');
+      : oauthConnect('connect', instagramOAuthUrl, 'Instagram is not connected yet. Make sure you granted access to your Page and its Instagram account.');
+
+  // Direct Instagram Login (professional account, no Facebook Page needed) — same backend flow as the website
+  const connectWithInstagramLogin = () =>
+    oauthConnect('iglogin', instagramLoginUrl, 'Instagram is not connected yet. Sign in with an Instagram professional (Business or Creator) account.');
 
   const disconnect = () =>
     Alert.alert('Disconnect Instagram', "Disconnect this workspace's Instagram account? Message history is kept.", [
@@ -125,7 +135,10 @@ export default function InstagramIntegrationScreen() {
                 <ActionButton icon="inbox" label="Open inbox" tone="primary" disabled={!!busy} onPress={() => router.push({ pathname: '/whatsapp', params: { channel: 'instagram' } })} />
               ) : null}
               {state !== 'ok' ? (
-                <ActionButton icon="instagram" label={state === 'none' ? 'Connect Instagram' : 'Reconnect'} tone="primary" busy={busy === 'connect'} disabled={!!busy} onPress={connect} />
+                <>
+                  <ActionButton icon="instagram" label={state === 'none' ? 'Connect Instagram' : 'Reconnect'} tone="primary" busy={busy === 'connect'} disabled={!!busy} onPress={connect} />
+                  <ActionButton icon="log-in" label="Instagram Login" busy={busy === 'iglogin'} disabled={!!busy} onPress={connectWithInstagramLogin} />
+                </>
               ) : null}
               <ActionButton icon="check-circle" label="Check status" busy={busy === 'check'} disabled={!!busy} onPress={() => run('check', refreshInstagram, 'Instagram status verified', true)} />
               {ig?.connected && !ig.webhookSubscribed && ig.webhookVerifiable ? (

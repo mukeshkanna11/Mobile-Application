@@ -20,23 +20,53 @@ interface LoginResponse {
   user: AuthUser;
 }
 
+/** Returned instead of a session when the account has 2FA enabled (no token yet). */
+export interface TwoFactorChallenge {
+  twoFactorRequired: true;
+  challengeToken: string;
+}
+
+/** Persist the session only when the server actually issued a token. */
+async function saveSession(data: Partial<LoginResponse> | undefined): Promise<LoginResponse> {
+  if (!data?.token || typeof data.token !== 'string') {
+    throw new Error('Login failed: no session token was returned');
+  }
+  await setItem(StorageKeys.token, data.token);
+  await setObject(StorageKeys.user, data.user ?? {});
+  return data as LoginResponse;
+}
+
 /**
  * POST /auth/login. Persists JWT + user in Secure Store on success.
- * Reuses the existing backend — no new endpoints.
+ * With 2FA enabled the server returns a challenge instead; nothing is stored
+ * until verifyTwoFactor succeeds. Reuses the existing backend — no new endpoints.
  */
 export async function login(
   email: string,
   password: string
-): Promise<LoginResponse> {
-  const { data } = await API.post<LoginResponse>('/auth/login', {
+): Promise<LoginResponse | TwoFactorChallenge> {
+  const { data } = await API.post('/auth/login', {
     email,
     password,
   });
 
-  await setItem(StorageKeys.token, data.token);
-  await setObject(StorageKeys.user, data.user);
+  if (data?.twoFactorRequired && data?.challengeToken) {
+    return { twoFactorRequired: true, challengeToken: String(data.challengeToken) };
+  }
+  return saveSession(data);
+}
 
-  return data;
+/** POST /auth/2fa/verify { challengeToken, code | recoveryCode } — same payload as the website. */
+export async function verifyTwoFactor(
+  challengeToken: string,
+  value: string,
+  useRecovery: boolean
+): Promise<LoginResponse> {
+  const { data } = await API.post('/auth/2fa/verify', {
+    challengeToken,
+    ...(useRecovery ? { recoveryCode: value.trim() } : { code: value.trim() }),
+  });
+  return saveSession(data);
 }
 
 export async function logout(): Promise<void> {

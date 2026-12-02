@@ -80,8 +80,8 @@ function CommAction({
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 py-2.5 ${
-        disabled ? 'opacity-40' : 'active:bg-white/20'
+      className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-white/15 bg-glass/10 py-2.5 ${
+        disabled ? 'opacity-40' : 'active:bg-glass/20'
       }`}
     >
       <Feather name={icon} size={15} color="#ffffff" />
@@ -320,7 +320,7 @@ export default function LeadDetailsScreen() {
       >
         {lead ? (
           <View className="mt-4 flex-row items-center gap-4">
-            <View className="h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-white/10">
+            <View className="h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-glass/10">
               <Text className="text-2xl font-black text-white">
                 {(lead.name || '?').charAt(0).toUpperCase()}
               </Text>
@@ -341,7 +341,7 @@ export default function LeadDetailsScreen() {
                     {lead.source || 'Website'}
                   </Text>
                 </View>
-                <View className="rounded-full bg-white/10 px-2.5 py-1">
+                <View className="rounded-full bg-glass/10 px-2.5 py-1">
                   <Text className="text-xs font-medium text-white">
                     RTS-{lead._id?.slice(-6)}
                   </Text>
@@ -405,7 +405,7 @@ export default function LeadDetailsScreen() {
               <Pressable
                 onPress={closeComposer}
                 disabled={sending}
-                className="h-9 w-9 items-center justify-center rounded-full bg-white/10"
+                className="h-9 w-9 items-center justify-center rounded-full bg-glass/10"
               >
                 <Feather name="x" size={18} color="#ffffff" />
               </Pressable>
@@ -418,7 +418,7 @@ export default function LeadDetailsScreen() {
                 editable={!sending}
                 placeholder="Subject"
                 placeholderTextColor="#64748b"
-                className="mb-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white"
+                className="mb-3 rounded-2xl border border-white/10 bg-glass/5 p-4 text-sm text-white"
               />
             ) : null}
             <TextInput
@@ -429,7 +429,7 @@ export default function LeadDetailsScreen() {
               placeholder="Type your message…"
               placeholderTextColor="#64748b"
               textAlignVertical="top"
-              className="min-h-[120px] rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white"
+              className="min-h-[120px] rounded-2xl border border-white/10 bg-glass/5 p-4 text-sm text-white"
             />
 
             <Text className="mt-2 text-xs text-slate-500">
@@ -509,7 +509,7 @@ export default function LeadDetailsScreen() {
             <Pressable
               onPress={endCall}
               className={`mt-6 w-full flex-row items-center justify-center gap-2 rounded-2xl py-3.5 ${
-                callActive ? 'bg-rose-600 active:bg-rose-700' : 'bg-white/10 active:bg-white/20'
+                callActive ? 'bg-rose-600 active:bg-rose-700' : 'bg-glass/10 active:bg-glass/20'
               }`}
             >
               <Feather name={callActive ? 'phone-off' : 'x'} size={16} color="#ffffff" />

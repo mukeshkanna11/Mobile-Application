@@ -109,14 +109,14 @@ export default function WarehouseDetailsScreen() {
                 {w.name}
               </Text>
               {w.isPrimary ? (
-                <View className="rounded-full bg-white/15 px-2.5 py-1">
+                <View className="rounded-full bg-glass/15 px-2.5 py-1">
                   <Text className="text-xs font-medium text-white">Primary</Text>
                 </View>
               ) : null}
             </View>
             <View className="mt-2 flex-row items-center gap-2">
               <View
-                className={`rounded-full px-2.5 py-1 ${isActive ? 'bg-emerald-500/20' : 'bg-white/10'}`}
+                className={`rounded-full px-2.5 py-1 ${isActive ? 'bg-emerald-500/20' : 'bg-glass/10'}`}
               >
                 <Text className={`text-xs font-medium ${isActive ? 'text-emerald-200' : 'text-slate-200'}`}>
                   {w.status || 'Active'}

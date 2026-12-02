@@ -1,12 +1,18 @@
 import { Feather } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import EnterpriseHeader from '@/components/ui/EnterpriseHeader';
 import { LoadingState, MessageState } from '@/components/ui/StateView';
 import { apiError, getMyProfile, updateMyProfile, type MyProfile } from '@/services/profile';
+
+/* Same limits as PATCH /user/me: png/jpeg/webp data URL, max 400 KB as base64 (~300 KB image) */
+const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const AVATAR_MAX = 400 * 1024;
 
 const initialsOf = (name?: string) =>
   String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
@@ -50,6 +56,48 @@ export default function ProfileScreen() {
       load();
     }, [load])
   );
+
+  const [photoBusy, setPhotoBusy] = useState(false);
+
+  const savePhoto = async (avatar: string | null, message: string) => {
+    try {
+      setPhotoBusy(true);
+      setProfile(await updateMyProfile({ avatar }));
+      Alert.alert('My Profile', message);
+    } catch (e) {
+      Alert.alert('My Profile', apiError(e, 'Failed to update photo'));
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const changePhoto = async () => {
+    if (photoBusy) return;
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: AVATAR_TYPES, copyToCacheDirectory: true });
+      const asset = res.canceled ? null : res.assets?.[0];
+      if (!asset) return;
+      const mime = (asset.mimeType || '').toLowerCase().replace('image/jpg', 'image/jpeg');
+      if (!AVATAR_TYPES.includes(mime)) {
+        Alert.alert('My Profile', 'Choose a PNG, JPEG or WebP image.');
+        return;
+      }
+      const dataUrl = `data:${mime};base64,${await new File(asset.uri).base64()}`;
+      if (dataUrl.length > AVATAR_MAX) {
+        Alert.alert('My Profile', 'Image is too large. Choose a photo under about 300 KB.');
+        return;
+      }
+      await savePhoto(dataUrl, 'Photo updated');
+    } catch {
+      Alert.alert('My Profile', 'Could not read the selected image.');
+    }
+  };
+
+  const removePhoto = () =>
+    Alert.alert('Remove photo?', 'Your profile photo will be removed.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => savePhoto(null, 'Photo removed') },
+    ]);
 
   const startEdit = () => {
     setName(profile?.name || '');
@@ -97,6 +145,24 @@ export default function ProfileScreen() {
                 <Text className="text-2xl font-bold text-indigo-700">{initialsOf(profile.name)}</Text>
               </View>
             )}
+            <View className="mt-3 flex-row items-center gap-4">
+              {photoBusy ? (
+                <ActivityIndicator size="small" color="#4f46e5" />
+              ) : (
+                <>
+                  <Pressable onPress={changePhoto} hitSlop={8} className="flex-row items-center gap-1">
+                    <Feather name="camera" size={14} color="#4f46e5" />
+                    <Text className="text-xs font-semibold text-indigo-600">Change photo</Text>
+                  </Pressable>
+                  {profile.avatar ? (
+                    <Pressable onPress={removePhoto} hitSlop={8} className="flex-row items-center gap-1">
+                      <Feather name="trash-2" size={13} color="#dc2626" />
+                      <Text className="text-xs font-semibold text-red-600">Remove photo</Text>
+                    </Pressable>
+                  ) : null}
+                </>
+              )}
+            </View>
             <Text className="mt-3 text-lg font-semibold text-slate-900">{profile.name}</Text>
             <Text className="text-sm text-slate-500">{profile.email}</Text>
             {profile.role ? (

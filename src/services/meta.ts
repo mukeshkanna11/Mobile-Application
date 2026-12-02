@@ -9,8 +9,8 @@ import API from '@/services/api';
  *   POST /meta/disconnect   (admin)   -> { data: MetaStatus }
  *   POST /whatsapp/sync     (admin)   -> account sync, then re-read status
  * Tokens never leave the server; the status only reports presence/expiry.
- * The OAuth callback redirects to the web app (CLIENT_URL), so mobile opens
- * the URL in the browser and re-reads the status when the user returns.
+ * The OAuth callback redirects back to the app link (mobileapplication://integrations)
+ * and the screen re-reads the status.
  */
 
 export interface MetaStatus {
@@ -52,7 +52,8 @@ export async function fetchMetaStatus(): Promise<MetaStatus> {
 }
 
 export async function fetchMetaOAuthUrl(): Promise<string | undefined> {
-  const { data } = await API.get('/meta/oauth/url');
+  // return=app: the callback comes back to the app (flag inside the signed state)
+  const { data } = await API.get('/meta/oauth/url', { params: { return: 'app' } });
   return data?.data?.url;
 }
 

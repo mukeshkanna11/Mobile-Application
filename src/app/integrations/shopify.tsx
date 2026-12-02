@@ -1,5 +1,5 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,6 +10,8 @@ import SearchablePicker from '@/components/ui/SearchablePicker';
 import { LoadingState, MessageState } from '@/components/ui/StateView';
 import {
   apiMessage,
+  assertOAuthOk,
+  completeShopifyOAuth,
   disconnectShopify,
   fetchShopifyEvents,
   fetchShopifyLocations,
@@ -92,8 +94,23 @@ export default function ShopifyIntegrationScreen() {
       if (!normalized) throw Object.assign(new Error('Invalid shop'), { response: { data: { message: SHOP_HINT } } });
       const url = await shopifyOAuthUrl(normalized);
       if (!url) throw new Error('No OAuth URL');
-      await openOAuth(url);
+      const result = await openOAuth(url);
+      assertOAuthOk(result, 'The Shopify connection did not finish.');
+      // Approved in Shopify → finish with this admin's session (single use, same user + workspace)
+      if (result?.complete) return completeShopifyOAuth(result.complete);
     }, 'Could not start the Shopify connection.');
+
+  // Cold start: the app was reopened by the Shopify return link (see app/+native-intent.tsx)
+  const { complete } = useLocalSearchParams<{ complete?: string }>();
+  const router = useRouter();
+  useEffect(() => {
+    if (!complete) return;
+    const id = String(complete);
+    router.setParams({ complete: undefined });
+    // Finish asynchronously (network call), not as a synchronous state update in the effect
+    void Promise.resolve().then(() => run('connect', () => completeShopifyOAuth(id), 'Could not finish the Shopify connection.'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [complete]);
 
   const install = () =>
     run('install', async () => {
@@ -156,7 +173,7 @@ export default function ShopifyIntegrationScreen() {
                 <ActionButton icon="link" label="Connect store" tone="primary" busy={busy === 'connect'} disabled={!!busy || data?.available === false} onPress={() => startOAuth('connect', shop)} />
                 {data?.installUrl ? <ActionButton icon="shopping-bag" label="Install from Shopify" busy={busy === 'install'} disabled={!!busy} onPress={install} /> : null}
               </View>
-              <Text className="mt-3 text-xs text-slate-400">After approving in Shopify, the result page opens in the browser — close it to come back. Pull to refresh if the status hasn&apos;t updated.</Text>
+              <Text className="mt-3 text-xs text-slate-400">After approving in Shopify you return here automatically. Install from Shopify finishes on the ReadyTech website (sign in there to link the store). Pull to refresh if the status hasn&apos;t updated.</Text>
             </Card>
           ) : (
             <>

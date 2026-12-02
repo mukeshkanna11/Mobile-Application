@@ -45,7 +45,9 @@ let redirectingToLogin = false;
 API.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const isLoginRequest = String(error?.config?.url ?? '').includes('/auth/login');
+    const url = String(error?.config?.url ?? '');
+    // Login + 2FA verification report their own 401s (wrong password / code) on the login screen
+    const isLoginRequest = url.includes('/auth/login') || url.includes('/auth/2fa/verify');
 
     if (error?.response?.status === 401 && !isLoginRequest && !redirectingToLogin) {
       redirectingToLogin = true;

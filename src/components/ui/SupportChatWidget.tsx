@@ -34,7 +34,8 @@ export default function SupportChatWidget() {
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
 
-  if (pathname === '/') return null;
+  // Hidden on login and on the navigation Menu (it would cover the last items / Logout)
+  if (pathname === '/' || pathname === '/more') return null;
 
   /** Web handleChange: editing clears the banners. */
   const set = (key: keyof EnquiryForm, value: string) => {
@@ -75,14 +76,14 @@ export default function SupportChatWidget() {
 
   return (
     <>
-      {/* Stacked above the tab bar (62) + the screens' "+" FAB (bottom-6, 56) with a 16px gap,
+      {/* No bottom tab bar: stacked above the screens' "+" FAB (bottom-6, 56) with a 16px gap,
           right-aligned with that FAB so the two never overlap. */}
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel="Open support chat"
         hitSlop={8}
-        style={{ position: 'absolute', right: 24, bottom: insets.bottom + 62 + 24 + 56 + 16, elevation: 8 }}
+        style={{ position: 'absolute', right: 24, bottom: insets.bottom + 24 + 56 + 16, elevation: 8 }}
         className="h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-indigo-600 shadow-lg active:opacity-90"
       >
         <Feather name="message-circle" size={26} color="#ffffff" />
@@ -92,7 +93,7 @@ export default function SupportChatWidget() {
         <SafeAreaView className="flex-1 bg-white" edges={['top', 'bottom']}>
           {/* HEADER */}
           <View className="flex-row items-center bg-indigo-600 px-4 py-3">
-            <View className="h-10 w-10 items-center justify-center rounded-full bg-white/15">
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-glass/15">
               <MaterialCommunityIcons name="brain" size={22} color="#ffffff" />
             </View>
             <View className="ml-3 flex-1">

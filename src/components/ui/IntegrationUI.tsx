@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 /* Shared building blocks for the Integrations screens — same look as the
    existing Meta Integration screen (app/integrations/meta.tsx). */
@@ -22,8 +23,9 @@ export function ActionButton({
   disabled?: boolean;
   tone?: 'neutral' | 'primary' | 'danger';
 }) {
+  const theme = useAppTheme();
   const cls = tone === 'primary' ? 'bg-indigo-600' : tone === 'danger' ? 'bg-rose-600' : 'border border-slate-200 bg-white';
-  const color = tone === 'neutral' ? '#334155' : '#ffffff';
+  const color = theme.icon(tone === 'neutral' ? '#334155' : '#ffffff');
   return (
     <Pressable
       onPress={onPress}
@@ -49,6 +51,7 @@ export function StatusChip({ on, label }: { on?: boolean; label: string }) {
 }
 
 export function Banner({ tone, icon, children }: { tone: 'warn' | 'error' | 'info'; icon: FeatherName; children: ReactNode }) {
+  const theme = useAppTheme();
   const s = {
     warn: ['border-amber-200 bg-amber-50', '#92400e', 'text-amber-800'],
     error: ['border-rose-200 bg-rose-50', '#be123c', 'text-rose-700'],
@@ -56,7 +59,7 @@ export function Banner({ tone, icon, children }: { tone: 'warn' | 'error' | 'inf
   }[tone];
   return (
     <View className={`mb-4 flex-row rounded-2xl border p-4 ${s[0]}`}>
-      <Feather name={icon} size={18} color={s[1]} />
+      <Feather name={icon} size={18} color={theme.icon(s[1])} />
       <Text className={`ml-3 flex-1 text-sm ${s[2]}`}>{children}</Text>
     </View>
   );

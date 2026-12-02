@@ -35,14 +35,14 @@ export default function KpiCard({
       end={{ x: 1, y: 1 }}
       style={{ flex: 1, borderRadius: 20, overflow: 'hidden' }}
     >
-      <View className="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-white/10" />
+      <View className="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-glass/10" />
       <View className="p-3.5">
         <View className="flex-row items-center justify-between">
-          <View className="h-9 w-9 items-center justify-center rounded-xl bg-white/25">
+          <View className="h-9 w-9 items-center justify-center rounded-xl bg-glass/25">
             <Feather name={icon} size={18} color="#ffffff" />
           </View>
           {badge ? (
-            <View className="rounded-full bg-white/15 px-2 py-0.5">
+            <View className="rounded-full bg-glass/15 px-2 py-0.5">
               <Text className="text-[10px] font-semibold text-white/90">
                 {badge}
               </Text>

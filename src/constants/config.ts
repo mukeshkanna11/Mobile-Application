@@ -13,3 +13,11 @@ import { Platform } from "react-native";
 export const API_URL =
   process.env.EXPO_PUBLIC_API_URL ??
   "https://crmreadytechsolutions.in/api";
+/**
+ * Website origin (public pages the app opens in its sign-in browser, e.g. the
+ * WhatsApp Embedded Signup hand-off). Must be a domain allowed for the
+ * Facebook JS SDK in the Meta app settings — the backend's CLIENT_URL.
+ */
+export const WEB_URL = (
+  process.env.EXPO_PUBLIC_WEB_URL ?? "https://readytech-crm-site.netlify.app"
+).replace(/\/+$/, "");

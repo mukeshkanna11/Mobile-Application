@@ -16,7 +16,7 @@ export default function FeatureCard({
   color,
 }: FeatureCardProps) {
   return (
-    <View className="flex-1 rounded-2xl border border-white/10 bg-white/5 p-5">
+    <View className="flex-1 rounded-2xl border border-white/10 bg-glass/5 p-5">
       <Feather name="check-circle" size={20} color={color} />
       <Text className="mt-3 font-semibold text-white">{title}</Text>
       <Text className="mt-1 text-sm text-slate-400">{subtitle}</Text>

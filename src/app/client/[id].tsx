@@ -182,7 +182,7 @@ export default function ClientDetailsScreen() {
       >
         {client ? (
           <View className="mt-4 flex-row items-center gap-4">
-            <View className="h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-white/10">
+            <View className="h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-glass/10">
               <Text className="text-2xl font-black text-white">
                 {(client.companyName || client.contactPerson || '?')
                   .charAt(0)
@@ -201,7 +201,7 @@ export default function ClientDetailsScreen() {
                   className={`flex-row items-center gap-1.5 rounded-full px-2.5 py-1 ${
                     client.status === 'Active'
                       ? 'bg-green-500/20'
-                      : 'bg-white/10'
+                      : 'bg-glass/10'
                   }`}
                 >
                   <View

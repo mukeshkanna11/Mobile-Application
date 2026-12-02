@@ -109,7 +109,7 @@ export default function MailboxScreen() {
           </View>
         }
       >
-        <View className="mt-3 flex-row items-center rounded-2xl bg-white/10 px-3">
+        <View className="mt-3 flex-row items-center rounded-2xl bg-glass/10 px-3">
           <Feather name="search" size={16} color="#cbd5e1" />
           <TextInput value={search} onChangeText={setSearch} placeholder="Search mail" placeholderTextColor="#94a3b8" className="ml-2 flex-1 py-2.5 text-white" />
         </View>

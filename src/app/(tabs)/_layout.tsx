@@ -1,8 +1,9 @@
 import { Stack } from 'expo-router';
 
 /* No bottom tab bar: the same routes (/dashboard, /clients, /leads, /products,
-   /users, /invoices, /more) are stacked screens reached from the full-screen
-   Menu (/more). Dashboard stays the landing screen. */
+   /users, /invoices, /more) are stacked screens reached from the navigation
+   Menu (/more, opened from the Dashboard menu icon; slides in from the left
+   like a drawer). Dashboard stays the landing screen. */
 export const unstable_settings = { initialRouteName: 'dashboard' };
 
 export default function MainLayout() {
@@ -14,7 +15,7 @@ export default function MainLayout() {
       <Stack.Screen name="products" />
       <Stack.Screen name="users" />
       <Stack.Screen name="invoices" />
-      <Stack.Screen name="more" />
+      <Stack.Screen name="more" options={{ animation: 'slide_from_left' }} />
     </Stack>
   );
 }

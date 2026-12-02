@@ -9,6 +9,7 @@ import Toast from 'react-native-toast-message';
 
 import { getToken } from '@/services/auth';
 import { mediaUrl, type WhatsAppMessage } from '@/services/whatsapp';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 /* WhatsApp media goes through the authenticated backend proxy (Meta media
    URLs expire and need the workspace token — never exposed to the app).
@@ -24,6 +25,7 @@ const isImage = (m: WhatsAppMessage) =>
   /^image\//.test(m.meta?.mimeType || '') || ['image', 'sticker'].includes(m.meta?.type || m.type || '');
 
 export default function WhatsAppMedia({ conversationId, m, outbound }: { conversationId: string; m: WhatsAppMessage; outbound: boolean }) {
+  const theme = useAppTheme();
   const [token, setToken] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -33,7 +35,7 @@ export default function WhatsAppMedia({ conversationId, m, outbound }: { convers
   }, []);
 
   const tone = outbound ? 'text-indigo-100' : 'text-slate-600';
-  const iconColor = outbound ? '#e0e7ff' : '#475569';
+  const iconColor = outbound ? '#e0e7ff' : theme.icon('#475569');
 
   /** Download with the session token into the cache, then hand to the OS viewer/share sheet. */
   const open = async () => {
