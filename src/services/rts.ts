@@ -79,7 +79,7 @@ const WEB_TO_APP: Record<string, string | null> = {
   '/stocks/inventory': '/inventory',
   '/stocks/stock-adjustment': '/stock-adjustment',
   '/stocks/warehouse-transfer': '/warehouse-transfer',
-  '/hr': null,
+  '/hr': '/hr',
   '/ai/content-generator': '/ai',
   '/ai/seo-tool': '/ai',
   '/ai/email-generator': '/ai',

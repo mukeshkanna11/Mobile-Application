@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,7 +9,16 @@ import QuickAction from '@/components/ui/QuickAction';
 import StatCard from '@/components/ui/StatCard';
 import { LoadingState, MessageState } from '@/components/ui/StateView';
 
-import { fetchDashboard, type DashboardData } from '@/services/dashboard';
+import {
+  fetchDashboard,
+  type DashboardData,
+  type DashboardRole,
+  type DashboardSource,
+  isStaffRole,
+} from '@/services/dashboard';
+
+/** Automatic reloads on screen focus run at most this often; pull-to-refresh always reloads. */
+const FOCUS_RELOAD_MS = 60_000;
 
 type FeatherName = ComponentProps<typeof Feather>['name'];
 
@@ -41,13 +50,16 @@ const ACTIVITY_ICON: Record<string, { icon: FeatherName; color: string }> = {
 };
 
 /** Website quick actions, mapped to the screens that exist in the app. */
-const QUICK_ACTIONS: { label: string; icon: FeatherName; to: Href }[] = [
-  { label: 'New Lead', icon: 'user-plus', to: '/lead/new' },
-  { label: 'Add Client', icon: 'briefcase', to: '/client/new' },
-  { label: 'Products', icon: 'package', to: '/products' },
-  { label: 'Inventory', icon: 'layers', to: '/inventory' },
-  { label: 'Invoices', icon: 'bar-chart-2', to: '/invoices' },
+const QUICK_ACTIONS: { label: string; icon: FeatherName; to: Href; needs?: DashboardSource; staffOnly?: boolean }[] = [
+  { label: 'New Lead', icon: 'user-plus', to: '/lead/new', needs: 'leads' },
+  { label: 'Add Client', icon: 'briefcase', to: '/client/new', needs: 'clients' },
+  { label: 'Products', icon: 'package', to: '/products', needs: 'products' },
+  { label: 'Inventory', icon: 'layers', to: '/inventory', needs: 'inventory' },
+  { label: 'Invoices', icon: 'bar-chart-2', to: '/invoices', staffOnly: true },
 ];
+
+/** Shown instead of a value when the backend denies the data (never a misleading 0). */
+const NO_ACCESS = 'No access';
 
 type KpiItem = {
   label: string;
@@ -57,66 +69,98 @@ type KpiItem = {
   hint?: string;
   danger?: boolean;
   to?: Href;
+  /** Data sources the figure is computed from. */
+  needs: DashboardSource[];
 };
 
+const isDenied = (d: DashboardData, needs: DashboardSource[]) => needs.some((s) => d.restricted[s]);
+
+/** Replace figures this user may not see with a "No access" tile (no link, no hint). */
+const gate = (d: DashboardData, k: KpiItem): KpiItem =>
+  isDenied(d, k.needs) ? { ...k, value: NO_ACCESS, hint: undefined, danger: false, to: undefined } : k;
+
 function kpiGroups(d: DashboardData): { title: string; items: KpiItem[] }[] {
-  return [
+  const groups: { title: string; items: KpiItem[] }[] = [
     {
       title: 'Revenue',
       items: [
-        { label: 'Total Revenue', value: inr(d.totalRevenue), icon: 'credit-card', tone: 'emerald' },
-        { label: 'Monthly Average', value: inr(d.monthlyAvg), icon: 'trending-up', tone: 'indigo' },
-        { label: 'Won Deal Revenue', value: inr(d.wonRevenue), icon: 'award', tone: 'amber' },
-        { label: 'Purchase Spend', value: inr(d.purchaseSpend), icon: 'dollar-sign', tone: 'violet' },
+        { label: 'Total Revenue', value: inr(d.totalRevenue), icon: 'credit-card', tone: 'emerald', needs: ['sales'] },
+        { label: 'Monthly Average', value: inr(d.monthlyAvg), icon: 'trending-up', tone: 'indigo', needs: ['sales'] },
+        { label: 'Won Deal Revenue', value: inr(d.wonRevenue), icon: 'award', tone: 'amber', needs: ['opportunities'] },
+        { label: 'Purchase Spend', value: inr(d.purchaseSpend), icon: 'dollar-sign', tone: 'violet', needs: ['purchase'] },
       ],
     },
     {
       title: 'Sales',
       items: [
-        { label: 'Total Orders', value: num(d.salesOrders), icon: 'shopping-cart', tone: 'indigo', to: '/sales-orders' },
-        { label: 'Delivered', value: num(d.delivered), icon: 'package', tone: 'emerald', to: '/sales-orders' },
-        { label: 'Approved', value: num(d.approved), icon: 'calendar', tone: 'sky', to: '/sales-orders' },
-        { label: 'Sales Revenue', value: inr(d.totalRevenue), icon: 'credit-card', tone: 'violet', to: '/sales-orders' },
+        { label: 'Total Orders', value: num(d.salesOrders), icon: 'shopping-cart', tone: 'indigo', to: '/sales-orders', needs: ['sales'] },
+        { label: 'Delivered', value: num(d.delivered), icon: 'package', tone: 'emerald', to: '/sales-orders', needs: ['sales'] },
+        { label: 'Approved', value: num(d.approved), icon: 'calendar', tone: 'sky', to: '/sales-orders', needs: ['sales'] },
+        { label: 'Sales Revenue', value: inr(d.totalRevenue), icon: 'credit-card', tone: 'violet', to: '/sales-orders', needs: ['sales'] },
       ],
     },
     {
-      title: 'CRM',
+      // Employees only receive leads/opportunities they own or are assigned to.
+      title: d.role === 'employee' ? 'My CRM' : 'CRM',
       items: [
-        { label: 'Total Leads', value: num(d.leads), icon: 'users', tone: 'indigo', hint: `${d.qualifiedLeads} qualified`, to: '/leads' },
-        { label: 'Clients', value: num(d.clients), icon: 'briefcase', tone: 'sky', hint: `${d.activeClients} active`, to: '/clients' },
-        { label: 'Open Opportunities', value: num(d.openOpps), icon: 'target', tone: 'violet', to: '/opportunities' },
-        { label: 'Pipeline Value', value: inr(d.pipelineValue), icon: 'credit-card', tone: 'emerald' },
+        { label: 'Total Leads', value: num(d.leads), icon: 'users', tone: 'indigo', hint: `${d.qualifiedLeads} qualified`, to: '/leads', needs: ['leads'] },
+        { label: 'Clients', value: num(d.clients), icon: 'briefcase', tone: 'sky', hint: `${d.activeClients} active`, to: '/clients', needs: ['clients'] },
+        { label: 'Open Opportunities', value: num(d.openOpps), icon: 'target', tone: 'violet', to: '/opportunities', needs: ['opportunities'] },
+        { label: 'Pipeline Value', value: inr(d.pipelineValue), icon: 'credit-card', tone: 'emerald', needs: ['opportunities'] },
       ],
     },
     {
       title: 'ERP',
       items: [
-        { label: 'Products', value: d.productsRestricted ? 'Admin only' : num(d.products), icon: 'package', tone: 'indigo', ...(d.productsRestricted ? {} : { to: '/products' }) },
-        { label: 'Warehouses', value: num(d.warehouses), icon: 'home', tone: 'sky', to: '/warehouses' },
-        { label: 'Inventory Items', value: num(d.inventoryItems), icon: 'layers', tone: 'violet', to: '/inventory' },
-        { label: 'Purchase Orders', value: num(d.purchaseOrders), icon: 'shopping-cart', tone: 'amber', to: '/purchase-orders' },
+        { label: 'Products', value: num(d.products), icon: 'package', tone: 'indigo', to: '/products', needs: ['products'] },
+        { label: 'Warehouses', value: num(d.warehouses), icon: 'home', tone: 'sky', to: '/warehouses', needs: ['inventory'] },
+        { label: 'Inventory Items', value: num(d.inventoryItems), icon: 'layers', tone: 'violet', to: '/inventory', needs: ['inventory'] },
+        { label: 'Purchase Orders', value: num(d.purchaseOrders), icon: 'shopping-cart', tone: 'amber', to: '/purchase-orders', needs: ['purchase'] },
       ],
     },
     {
       title: 'Inventory',
       items: [
-        { label: 'Total Units', value: num(d.totalUnits), icon: 'layers', tone: 'indigo' },
-        { label: 'Low Stock', value: num(d.lowStock), icon: 'alert-triangle', tone: 'amber', danger: d.lowStock > 0 },
-        { label: 'Out of Stock', value: num(d.outOfStock), icon: 'x-octagon', tone: 'red', danger: d.outOfStock > 0 },
-        { label: 'Health Score', value: `${d.healthScore}%`, icon: 'shield', tone: 'emerald' },
+        { label: 'Total Units', value: num(d.totalUnits), icon: 'layers', tone: 'indigo', needs: ['inventory'] },
+        { label: 'Low Stock', value: num(d.lowStock), icon: 'alert-triangle', tone: 'amber', danger: d.lowStock > 0, needs: ['inventory'] },
+        { label: 'Out of Stock', value: num(d.outOfStock), icon: 'x-octagon', tone: 'red', danger: d.outOfStock > 0, needs: ['inventory'] },
+        { label: 'Health Score', value: `${d.healthScore}%`, icon: 'shield', tone: 'emerald', needs: ['inventory'] },
       ],
     },
     {
       title: 'Purchase',
       items: [
-        { label: 'Total POs', value: num(d.purchaseOrders), icon: 'shopping-cart', tone: 'violet', to: '/purchase-orders' },
-        { label: 'Pending', value: num(d.pendingPO), icon: 'clock', tone: 'amber', to: '/purchase-orders' },
-        { label: 'Completed', value: num(d.completedPO), icon: 'check-circle', tone: 'emerald', to: '/purchase-orders' },
-        { label: 'Total Spend', value: inr(d.purchaseSpend), icon: 'dollar-sign', tone: 'indigo', to: '/purchase-orders' },
+        { label: 'Total POs', value: num(d.purchaseOrders), icon: 'shopping-cart', tone: 'violet', to: '/purchase-orders', needs: ['purchase'] },
+        { label: 'Pending', value: num(d.pendingPO), icon: 'clock', tone: 'amber', to: '/purchase-orders', needs: ['purchase'] },
+        { label: 'Completed', value: num(d.completedPO), icon: 'check-circle', tone: 'emerald', to: '/purchase-orders', needs: ['purchase'] },
+        { label: 'Total Spend', value: inr(d.purchaseSpend), icon: 'dollar-sign', tone: 'indigo', to: '/purchase-orders', needs: ['purchase'] },
       ],
     },
   ];
+  // Drop groups the user cannot see at all; gate individual tiles otherwise.
+  return groups
+    .filter((g) => g.items.some((k) => !isDenied(d, k.needs)))
+    .map((g) => ({ ...g, items: g.items.map((k) => gate(d, k)) }));
 }
+
+/** Hero headline figures, minus any the user has no access to. */
+function heroStats(d: DashboardData): { label: string; value: string; accent: string }[] {
+  const all: { label: string; value: string; accent: string; needs: DashboardSource[] }[] = [
+    { label: 'Total Revenue', value: inr(d.totalRevenue), accent: 'text-emerald-300', needs: ['sales'] },
+    { label: 'Pipeline Value', value: inr(d.pipelineValue), accent: 'text-indigo-300', needs: ['opportunities'] },
+    { label: 'Sales Orders', value: num(d.salesOrders), accent: 'text-white', needs: ['sales'] },
+    { label: 'Active Clients', value: num(d.activeClients), accent: 'text-cyan-300', needs: ['clients'] },
+  ];
+  return all.filter((s) => !isDenied(d, s.needs));
+}
+
+const HERO_COPY: Record<DashboardRole, string> = {
+  admin:
+    'A unified real-time view across CRM and ERP — revenue, sales, pipeline, inventory and procurement in one place.',
+  unknown: 'Your account overview. Business figures such as sales, CRM and inventory are available to staff accounts.',
+  employee: 'Your leads, pipeline and activities, alongside the sales and inventory figures you can access.',
+  client: 'Your account overview. Business figures such as sales, CRM and inventory are available to staff accounts.',
+};
 
 /* ================= PRESENTATIONAL HELPERS ================= */
 
@@ -307,22 +351,35 @@ export default function DashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const lastAttemptRef = useRef(0);
+  const inFlightRef = useRef(false);
+  const hasDataRef = useRef(false);
 
+  // On failure the last successful data is kept; `error` then drives an inline
+  // banner instead of the full-screen error (shown only when nothing loaded yet).
   const load = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    lastAttemptRef.current = Date.now();
     try {
+      const next = await fetchDashboard();
+      hasDataRef.current = true;
+      setData(next);
       setError('');
-      setData(await fetchDashboard());
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Failed to load dashboard');
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  // Reload whenever the tab regains focus so figures stay current.
+  // Reload when the screen regains focus, at most once per FOCUS_RELOAD_MS
+  // (always when nothing has loaded yet). Pull-to-refresh / Retry bypass this.
   useFocusEffect(
     useCallback(() => {
+      if (hasDataRef.current && Date.now() - lastAttemptRef.current < FOCUS_RELOAD_MS) return;
       load();
     }, [load])
   );
@@ -340,7 +397,8 @@ export default function DashboardScreen() {
     );
   }
 
-  if (error || !data) {
+  // Full-screen error only when nothing has loaded yet; otherwise keep the data and show a banner.
+  if (!data) {
     return (
       <SafeAreaView className="flex-1 bg-slate-50" edges={['top']}>
         <MessageState
@@ -360,6 +418,14 @@ export default function DashboardScreen() {
 
   const d = data;
   const lowCount = d.lowStock + d.outOfStock;
+  const r = d.restricted;
+  const isStaff = isStaffRole(d.role);
+  const hero = heroStats(d);
+  const groups = kpiGroups(d);
+  const quickActions = QUICK_ACTIONS.filter((a) => (a.needs ? !r[a.needs] : true) && (!a.staffOnly || isStaff));
+  const showFeed = !r.activities || !r.leads;
+  const nothingVisible =
+    !groups.length && r.sales && r.leads && r.inventory && r.activities && !quickActions.length;
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50" edges={['top']}>
@@ -368,6 +434,22 @@ export default function DashboardScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
+        {/* ============ STALE-DATA BANNER (reload failed, last good data kept) ============ */}
+        {error ? (
+          <View
+            accessibilityRole="alert"
+            className="mb-4 flex-row items-center rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5"
+          >
+            <Feather name="alert-circle" size={16} color="#b45309" />
+            <Text className="ml-2 flex-1 text-xs text-amber-800" numberOfLines={3}>
+              Could not refresh: {error}. Showing data from {d.syncedAt.toLocaleTimeString()}.
+            </Text>
+            <Pressable onPress={onRefresh} hitSlop={8} accessibilityRole="button" accessibilityLabel="Retry loading dashboard">
+              <Text className="ml-2 text-xs font-semibold text-amber-800">Retry</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {/* ============ EXECUTIVE SUMMARY HERO ============ */}
         <LinearGradient
           colors={['#020617', '#0f172a', '#312e81']}
@@ -393,7 +475,9 @@ export default function DashboardScreen() {
                   ReadyTech Executive Overview
                 </Text>
               </View>
-              <Text className="mt-2 text-2xl font-bold text-white">Executive Dashboard</Text>
+              <Text className="mt-2 text-2xl font-bold text-white">
+                {d.role === 'admin' ? 'Executive Dashboard' : d.role === 'employee' ? 'My Dashboard' : 'Dashboard'}
+              </Text>
             </View>
             <Pressable
               onPress={() => router.push('/more')}
@@ -406,26 +490,24 @@ export default function DashboardScreen() {
             </Pressable>
           </View>
 
-          <Text className="mt-3 text-sm leading-5 text-slate-300">
-            A unified real-time view across CRM and ERP — revenue, sales, pipeline, inventory and
-            procurement in one place.
-          </Text>
+          <Text className="mt-3 text-sm leading-5 text-slate-300">{HERO_COPY[d.role]}</Text>
 
           <View className="mt-4 self-start rounded-2xl border border-white/10 bg-glass/10 px-3 py-2">
             <Text className="text-xs text-slate-400">Last Synced</Text>
             <Text className="text-sm font-semibold text-white">{d.syncedAt.toLocaleString()}</Text>
           </View>
 
-          <View className="mt-5 flex-row flex-wrap" style={{ gap: 10 }}>
-            <HeroStat label="Total Revenue" value={inr(d.totalRevenue)} accent="text-emerald-300" />
-            <HeroStat label="Pipeline Value" value={inr(d.pipelineValue)} accent="text-indigo-300" />
-            <HeroStat label="Sales Orders" value={num(d.salesOrders)} accent="text-white" />
-            <HeroStat label="Active Clients" value={num(d.activeClients)} accent="text-cyan-300" />
-          </View>
+          {hero.length ? (
+            <View className="mt-5 flex-row flex-wrap" style={{ gap: 10 }}>
+              {hero.map((s) => (
+                <HeroStat key={s.label} label={s.label} value={s.value} accent={s.accent} />
+              ))}
+            </View>
+          ) : null}
         </LinearGradient>
 
         {/* ============ KPI GROUPS ============ */}
-        {kpiGroups(d).map((group) => (
+        {groups.map((group) => (
           <View key={group.title} className="mt-6">
             <View className="mb-3 flex-row items-center">
               <Text className="text-xs font-bold uppercase tracking-[2px] text-slate-500">
@@ -452,7 +534,19 @@ export default function DashboardScreen() {
           </View>
         ))}
 
+        {/* ============ LIMITED ACCESS (e.g. client accounts) ============ */}
+        {nothingVisible ? (
+          <SectionCard title="Limited access" subtitle="Your account can't view business figures" icon="lock">
+            <Empty
+              icon="lock"
+              title="Nothing to show here yet"
+              subtitle="Sales, CRM and inventory dashboards are available to admin and employee accounts."
+            />
+          </SectionCard>
+        ) : null}
+
         {/* ============ CHARTS ============ */}
+        {!r.sales ? (
         <SectionCard title="Monthly Revenue Trend" subtitle="Consolidated sales revenue by month" badge="Live">
           {d.salesTrend.length ? (
             <RevenueChart data={d.salesTrend} />
@@ -460,6 +554,9 @@ export default function DashboardScreen() {
             <Empty icon="trending-up" title="No revenue yet" subtitle="Sales revenue will appear here once orders are placed." />
           )}
         </SectionCard>
+        ) : null}
+
+        {!r.leads ? (
 
         <SectionCard title="Lead Status" subtitle="Distribution across the funnel" badge="CRM">
           {d.leadStatusData.length ? (
@@ -469,6 +566,10 @@ export default function DashboardScreen() {
           )}
         </SectionCard>
 
+        ) : null}
+
+        {!r.inventory ? (
+
         <SectionCard title="Inventory Distribution" subtitle="Current stock levels by product" badge="Real Time">
           {d.stockChart.length ? (
             <StockChart data={d.stockChart} />
@@ -477,7 +578,10 @@ export default function DashboardScreen() {
           )}
         </SectionCard>
 
+        ) : null}
+
         {/* ============ RECENT SALES + ACTIVITY ============ */}
+        {!r.sales ? (
         <SectionCard title="Recent Sales" subtitle="Latest customer orders">
           {d.recentSales.length ? (
             d.recentSales.map((so, i) => (
@@ -503,11 +607,14 @@ export default function DashboardScreen() {
             <Empty icon="shopping-cart" title="No sales yet" subtitle="Recent orders will appear here." />
           )}
         </SectionCard>
+        ) : null}
+
+        {showFeed ? (
 
         <SectionCard
           title="Recent Activities"
           subtitle="Latest CRM interactions"
-          action={{ label: 'View all', onPress: () => router.push('/salesforce/activities') }}
+          action={r.activities ? undefined : { label: 'View all', onPress: () => router.push('/salesforce/activities') }}
         >
           {d.recentActivities.length ? (
             d.recentActivities.map((a, i) => {
@@ -530,7 +637,10 @@ export default function DashboardScreen() {
           )}
         </SectionCard>
 
+        ) : null}
+
         {/* ============ TOP PRODUCTS + TOP CUSTOMERS ============ */}
+        {!r.sales ? (
         <SectionCard title="Top Products" subtitle="Best performers by revenue">
           {d.topProducts.length ? (
             d.topProducts.map((p, i) => (
@@ -540,6 +650,9 @@ export default function DashboardScreen() {
             <Empty icon="star" title="No product sales" subtitle="Top products appear once orders include items." />
           )}
         </SectionCard>
+        ) : null}
+
+        {!r.sales ? (
 
         <SectionCard title="Top Customers" subtitle="Highest revenue accounts">
           {d.topCustomers.length ? (
@@ -551,7 +664,10 @@ export default function DashboardScreen() {
           )}
         </SectionCard>
 
+        ) : null}
+
         {/* ============ LOW STOCK ALERTS ============ */}
+        {!r.inventory ? (
         <SectionCard
           title="Low Stock Alerts"
           subtitle="Items at or below their reorder limit"
@@ -585,17 +701,20 @@ export default function DashboardScreen() {
             <Empty icon="shield" title="All stock healthy" subtitle="No products are below their reorder limit." />
           )}
         </SectionCard>
+        ) : null}
 
         {/* ============ QUICK ACTIONS ============ */}
+        {quickActions.length > 0 ? (
         <SectionCard title="Quick Actions" subtitle="Jump straight into daily workflows" icon="zap">
           <View className="flex-row flex-wrap" style={{ gap: 10 }}>
-            {QUICK_ACTIONS.map((a) => (
+            {quickActions.map((a) => (
               <View key={a.label} style={{ width: '31%' }}>
                 <QuickAction label={a.label} icon={a.icon} color="#4f46e5" onPress={() => router.push(a.to)} />
               </View>
             ))}
           </View>
         </SectionCard>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

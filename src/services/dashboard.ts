@@ -1,13 +1,46 @@
 import API from '@/services/api';
+import type { AuthUser } from '@/services/auth';
 import { isForbidden } from '@/services/products';
+import { getObject, StorageKeys } from '@/services/storage';
 
 /**
- * Executive dashboard data. Mirrors the web DashboardPage exactly:
- *   Core ERP (failure -> error state):  /sales, /purchase, /inventory/summary
- *   /products is admin-only: a 403 degrades to [] with `productsRestricted` set
- *   CRM (degrade to [] if unavailable): /leads, /clients, /opportunities, /activities
- * All metrics are derived client-side with the same rules as the web page.
+ * Executive dashboard data, derived client-side with the same rules as the
+ * web DashboardPage, from existing endpoints only:
+ *   /products, /sales, /purchase, /inventory/summary,
+ *   /leads, /clients, /opportunities, /activities
+ * Role-aware, failing closed:
+ *   - admin / employee (staff): every source is requested; a 403 marks just
+ *     that source restricted (e.g. /clients, /products for employees). Any
+ *     other failure (network, 5xx) rejects the whole load so the screen can
+ *     keep the last good data and show an error banner.
+ *   - client, and any missing / malformed / unexpected role ('unknown'):
+ *     none of these are requested (all are staff/admin-only); every source
+ *     is reported as restricted.
  */
+
+/** Only these roles may request the staff-only dashboard endpoints. */
+export const isStaffRole = (role: DashboardRole): boolean => role === 'admin' || role === 'employee';
+
+export type DashboardRole = 'admin' | 'employee' | 'client' | 'unknown';
+
+export type DashboardSource =
+  | 'products'
+  | 'sales'
+  | 'purchase'
+  | 'inventory'
+  | 'leads'
+  | 'clients'
+  | 'opportunities'
+  | 'activities';
+
+export type RestrictedMap = Record<DashboardSource, boolean>;
+
+/** Role of the signed-in user, from the session saved at login. */
+export async function getDashboardRole(): Promise<DashboardRole> {
+  const user = await getObject<AuthUser>(StorageKeys.user).catch(() => null);
+  const role = String(user?.role ?? '').toLowerCase();
+  return role === 'admin' || role === 'employee' || role === 'client' ? role : 'unknown';
+}
 
 export interface Invoice {
   _id: string;
@@ -86,6 +119,9 @@ export interface FeedItem {
 
 export interface DashboardData {
   syncedAt: Date;
+  role: DashboardRole;
+  /** Sources the backend refused (403) or that this role must not request. */
+  restricted: RestrictedMap;
   // Revenue
   totalRevenue: number;
   monthlyAvg: number;
@@ -143,24 +179,47 @@ const byDateDesc = (a: { createdAt?: string }, b: { createdAt?: string }) =>
   new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
 
 export async function fetchDashboard(): Promise<DashboardData> {
-  let productsRestricted = false;
-  const [products, sales, purchases, inventory] = await Promise.all([
-    get<Named>('/products').catch((err) => {
+  const role = await getDashboardRole();
+  const restricted: RestrictedMap = {
+    products: false,
+    sales: false,
+    purchase: false,
+    inventory: false,
+    leads: false,
+    clients: false,
+    opportunities: false,
+    activities: false,
+  };
+
+  /** 403 -> restricted + []; non-staff roles never call staff endpoints; other errors propagate. */
+  const load = async <T>(source: DashboardSource, url: string): Promise<T[]> => {
+    if (!isStaffRole(role)) {
+      restricted[source] = true;
+      return [];
+    }
+    try {
+      return await get<T>(url);
+    } catch (err) {
       if (!isForbidden(err)) throw err;
-      productsRestricted = true;
-      return [] as Named[];
-    }),
-    get<SalesOrder>('/sales'),
-    get<PurchaseOrder>('/purchase'),
-    get<InventoryRow>('/inventory/summary'),
+      restricted[source] = true;
+      return [];
+    }
+  };
+
+  const [products, sales, purchases, inventory] = await Promise.all([
+    load<Named>('products', '/products'),
+    load<SalesOrder>('sales', '/sales'),
+    load<PurchaseOrder>('purchase', '/purchase'),
+    load<InventoryRow>('inventory', '/inventory/summary'),
   ]);
 
   const [leads, clients, opportunities, activities] = await Promise.all([
-    get<Named>('/leads').catch(() => []),
-    get<Named>('/clients').catch(() => []),
-    get<Named>('/opportunities?limit=1000').catch(() => []),
-    get<Activity>('/activities?limit=1000').catch(() => []),
+    load<Named>('leads', '/leads'),
+    load<Named>('clients', '/clients'),
+    load<Named>('opportunities', '/opportunities?limit=1000'),
+    load<Activity>('activities', '/activities?limit=1000'),
   ]);
+  const productsRestricted = restricted.products;
 
   const orderAmount = (so: SalesOrder) =>
     typeof so.totalAmount === 'number' && so.totalAmount > 0
@@ -270,6 +329,8 @@ export async function fetchDashboard(): Promise<DashboardData> {
 
   return {
     syncedAt: new Date(),
+    role,
+    restricted,
     totalRevenue,
     monthlyAvg,
     wonRevenue,

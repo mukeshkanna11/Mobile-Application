@@ -7,9 +7,11 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 
+import FloatingNavigationHub from '@/components/navigation/FloatingNavigationHub';
 import RtsAssistant from '@/components/ui/RtsAssistant';
 import SupportChatWidget from '@/components/ui/SupportChatWidget';
 import { initAppTheme, useAppTheme } from '@/hooks/use-app-theme';
@@ -25,7 +27,7 @@ const paperTheme = {
   },
 };
 const paperDarkTheme = {
-  ...MD3DarkTheme,
+  ...MD3DarkTheme,   
   colors: {
     ...MD3DarkTheme.colors,
     primary: '#818cf8',
@@ -58,10 +60,11 @@ export default function RootLayout() {
   if ((!fontsReady && !fontError) || !themeReady) return null;
 
   return (
-    <SafeAreaProvider>
-      <PaperProvider theme={isDark ? paperDarkTheme : paperTheme}>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-        <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: screenBg } }}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <PaperProvider theme={isDark ? paperDarkTheme : paperTheme}>
+          <StatusBar style={isDark ? 'light' : 'dark'} />
+          <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: screenBg } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="client/[id]" options={{ animation: 'slide_from_right' }} />
@@ -109,14 +112,16 @@ export default function RootLayout() {
           />
           <Stack.Screen name="invoice/[id]" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="invoice/create" options={{ animation: 'slide_from_bottom' }} />
-        </Stack>
-        {/* Global floating support chat (web ChatSupportWidget); hidden on login. */}
-        <SupportChatWidget />
-        {/* RTS AI Assistant (rule-based /rts/command, no Claude) — floats above the Help Desk button */}
-        <RtsAssistant />
-        <Toast />
-      </PaperProvider>
-    </SafeAreaProvider>
+          </Stack>
+          {/* Global floating support chat (web ChatSupportWidget); hidden on login. */}
+          <SupportChatWidget />
+          {/* RTS AI Assistant (rule-based /rts/command, no Claude) — floats above the Help Desk button */}
+          <RtsAssistant />
+          <FloatingNavigationHub />
+          <Toast />
+        </PaperProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
   

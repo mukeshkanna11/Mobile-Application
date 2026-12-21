@@ -8,6 +8,8 @@ export const StorageKeys = {
   rememberEmail: "auth.rememberEmail",
   /** Appearance preference: "light" | "dark" | "system" (kept on logout) */
   theme: "app.theme",
+  /** Floating navigation hub position (kept on logout) */
+  navigationHubPosition: "navigation.floatingHubPosition",
 } as const;
 
 export async function setItem(key: string, value: string): Promise<void> {
