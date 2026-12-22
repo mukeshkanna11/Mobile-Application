@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import EnterpriseHeader from '@/components/ui/EnterpriseHeader';
 import FormField from '@/components/ui/FormField';
 import { ActionButton, Banner, Card, Rows, StatusChip, fmtDate } from '@/components/ui/IntegrationUI';
+import IntegrationWelcome from '@/components/ui/IntegrationWelcome';
 import { LoadingState, MessageState } from '@/components/ui/StateView';
 import {
   apiMessage,
@@ -124,7 +125,9 @@ export default function WhatsAppIntegrationScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50" edges={['top']}>
-      <EnterpriseHeader onBack icon="message-circle" title="WhatsApp" subtitle="This workspace's WhatsApp Business number." />
+      <EnterpriseHeader onBack icon="message-circle" title="WhatsApp" subtitle="This workspace's WhatsApp Business number.">
+        <IntegrationWelcome provider="whatsapp" />
+      </EnterpriseHeader>
       {loading ? (
         <LoadingState label="Loading WhatsApp…" />
       ) : error && !status ? (

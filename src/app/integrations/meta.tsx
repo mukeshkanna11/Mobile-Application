@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import EnterpriseHeader from '@/components/ui/EnterpriseHeader';
+import IntegrationWelcome from '@/components/ui/IntegrationWelcome';
 import { LoadingState, MessageState } from '@/components/ui/StateView';
 import { assertOAuthOk, openOAuth, subscribeMetaPage } from '@/services/integrations';
 import {
@@ -126,7 +127,9 @@ export default function MetaIntegrationScreen() {
         icon="link"
         title="Meta Integration"
         subtitle="One centralized Meta connection shared by CRM, ERP and AI Content."
-      />
+      >
+        <IntegrationWelcome provider="meta" />
+      </EnterpriseHeader>
 
       {loading ? (
         <LoadingState label="Loading Meta integration…" />

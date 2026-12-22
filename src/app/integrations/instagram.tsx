@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import EnterpriseHeader from '@/components/ui/EnterpriseHeader';
 import { ActionButton, Banner, Card, Rows, StatusChip, fmtDate } from '@/components/ui/IntegrationUI';
+import IntegrationWelcome from '@/components/ui/IntegrationWelcome';
 import { LoadingState, MessageState } from '@/components/ui/StateView';
 import {
   apiMessage,
@@ -108,7 +109,9 @@ export default function InstagramIntegrationScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50" edges={['top']}>
-      <EnterpriseHeader onBack icon="instagram" title="Instagram" subtitle="Instagram direct messages for this workspace." />
+      <EnterpriseHeader onBack icon="instagram" title="Instagram" subtitle="Instagram direct messages for this workspace.">
+        <IntegrationWelcome provider="instagram" />
+      </EnterpriseHeader>
       {loading ? (
         <LoadingState label="Loading Instagram…" />
       ) : loadError && !ig ? (

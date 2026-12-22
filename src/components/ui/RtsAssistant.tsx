@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import useRtsVoice, { VOICE_LANGS, type RtsVoice } from '@/hooks/useRtsVoice';
 import { askRts, isTamil, navigationReply, parseNavigation, type RtsCard, type RtsMessage } from '@/services/rts';
@@ -56,10 +57,10 @@ const fmt = (v: unknown) => {
 };
 
 /* ---------------- animated pieces ---------------- */
-function Wave({ state, light = false }: { state: UiState; light?: boolean }) {
+function Wave({ state, light = false, reduceMotion = false }: { state: UiState; light?: boolean; reduceMotion?: boolean }) {
   // Created once (lazy state, not a ref: values are read while rendering)
   const [bars] = useState(() => [0, 1, 2, 3, 4].map(() => new Animated.Value(0.3)));
-  const active = state !== 'idle' && state !== 'error';
+  const active = state !== 'idle' && state !== 'error' && !reduceMotion;
   useEffect(() => {
     if (!active) {
       bars.forEach((b) => b.setValue(0.3));
@@ -91,10 +92,10 @@ function Wave({ state, light = false }: { state: UiState; light?: boolean }) {
 }
 
 /** Glowing orb: spinning gradient ring + pulse while listening (website Siri-style glow). */
-function Orb({ size, state, onPress, label }: { size: number; state: UiState; onPress: () => void; label: string }) {
+function Orb({ size, state, onPress, label, reduceMotion }: { size: number; state: UiState; onPress: () => void; label: string; reduceMotion: boolean }) {
   const [spin] = useState(() => new Animated.Value(0));
   const [pulse] = useState(() => new Animated.Value(0));
-  const active = state !== 'idle' && state !== 'error';
+  const active = state !== 'idle' && state !== 'error' && !reduceMotion;
   const listening = state === 'listening';
   useEffect(() => {
     if (!active) return undefined;
@@ -113,7 +114,7 @@ function Orb({ size, state, onPress, label }: { size: number; state: UiState; on
   const ring = size + 10;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={{ width: ring, height: ring, alignItems: 'center', justifyContent: 'center' }}>
-      {listening ? (
+      {listening && !reduceMotion ? (
         <Animated.View
           pointerEvents="none"
           style={{
@@ -134,7 +135,7 @@ function Orb({ size, state, onPress, label }: { size: number; state: UiState; on
         end={{ x: 1, y: 1 }}
         style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#ffffff', elevation: 8 }}
       >
-        {active ? <Wave state={state} light /> : <Feather name={size > 70 ? 'mic' : 'star'} size={size > 70 ? 32 : 22} color="#ffffff" />}
+        {active ? <Wave state={state} light reduceMotion={reduceMotion} /> : <Feather name={size > 70 ? 'mic' : 'star'} size={size > 70 ? 32 : 22} color="#ffffff" />}
       </LinearGradient>
     </Pressable>
   );
@@ -214,6 +215,7 @@ function DataCard({ card }: { card: RtsCard }) {
 export default function RtsAssistant() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<RtsMessage[]>([]);
   const [busy, setBusy] = useState(false);
@@ -324,7 +326,7 @@ export default function RtsAssistant() {
       {/* Launcher — directly above the Help Desk button (bottom: insets + 96, 56px tall) */}
       {!open ? (
         <View style={{ position: 'absolute', right: 19, bottom: insets.bottom + 24 + 56 + 16 + 56 + 10, elevation: 9 }}>
-          <Orb size={56} state={state} onPress={() => setOpen(true)} label="Open RTS AI Assistant" />
+          <Orb size={56} state={state} onPress={() => setOpen(true)} label="Open RTS AI Assistant" reduceMotion={reduceMotion} />
         </View>
       ) : null}
 
@@ -334,7 +336,7 @@ export default function RtsAssistant() {
             {/* Header */}
             <LinearGradient colors={['#c026d3', '#4f46e5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 }}>
               <View className="h-9 w-9 items-center justify-center rounded-xl bg-glass/15">
-                {state === 'idle' ? <Feather name="star" size={18} color="#fff" /> : <Wave state={state} light />}
+                {state === 'idle' ? <Feather name="star" size={18} color="#fff" /> : <Wave state={state} light reduceMotion={reduceMotion} />}
               </View>
               <View className="ml-3 min-w-0 flex-1">
                 <Text className="text-sm font-semibold text-white">RTS AI Assistant</Text>
@@ -360,7 +362,7 @@ export default function RtsAssistant() {
             >
               {!messages.length ? (
                 <View className="items-center rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <Orb size={84} state={state} onPress={toggleMic} label={voice.listening ? 'Stop listening' : 'Talk to RTS'} />
+                  <Orb size={84} state={state} onPress={toggleMic} label={voice.listening ? 'Stop listening' : 'Talk to RTS'} reduceMotion={reduceMotion} />
                   <Text className="mt-3 text-base font-semibold text-slate-900">Hi, I&apos;m RTS AI</Text>
                   <Text className="mt-1 text-center text-sm leading-5 text-slate-600">
                     Ask about your live CRM & ERP figures or open any screen — in English, தமிழ் or Tanglish. I only read data; I never change it.
@@ -411,7 +413,7 @@ export default function RtsAssistant() {
 
               {busy ? (
                 <View className="flex-row items-center self-start rounded-2xl border border-slate-200 bg-white px-3 py-2">
-                  <Wave state="thinking" />
+                  <Wave state="thinking" reduceMotion={reduceMotion} />
                   <Text className="ml-2 text-xs text-slate-500">Thinking — reading your workspace data…</Text>
                 </View>
               ) : null}

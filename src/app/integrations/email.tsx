@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import EnterpriseHeader from '@/components/ui/EnterpriseHeader';
 import FormField from '@/components/ui/FormField';
 import { ActionButton, Banner, Card, Rows, StatusChip, fmtDate } from '@/components/ui/IntegrationUI';
+import IntegrationWelcome from '@/components/ui/IntegrationWelcome';
 import Segmented from '@/components/ui/Segmented';
 import { LoadingState, MessageState } from '@/components/ui/StateView';
 import {
@@ -135,7 +136,9 @@ export default function EmailIntegrationScreen() {
         icon="mail"
         title="Email"
         subtitle="Send and receive from your own mailbox."
-      />
+      >
+        <IntegrationWelcome provider="email" />
+      </EnterpriseHeader>
       {loading ? (
         <LoadingState label="Loading email…" />
       ) : error && !status ? (

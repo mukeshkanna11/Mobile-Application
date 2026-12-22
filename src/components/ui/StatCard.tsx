@@ -67,8 +67,12 @@ export default function StatCard({
       onPress={onPress}
       disabled={!onPress}
       style={{ height: CARD_HEIGHT }}
-      className="w-full justify-between rounded-2xl border border-slate-100 bg-white p-4 shadow-sm active:opacity-80"
+      className="w-full justify-between overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-sm active:bg-slate-50"
     >
+      <View
+        className="absolute inset-x-0 top-0 h-1"
+        style={{ backgroundColor: iconColor, opacity: 0.45 }}
+      />
       {/* ICON */}
       <View
         className={`h-10 w-10 items-center justify-center rounded-xl ${tint}`}

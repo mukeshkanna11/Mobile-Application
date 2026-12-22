@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import EnterpriseHeader from '@/components/ui/EnterpriseHeader';
 import FormField from '@/components/ui/FormField';
 import { ActionButton, Banner, Card, Rows, StatusChip, fmtDate } from '@/components/ui/IntegrationUI';
+import IntegrationWelcome from '@/components/ui/IntegrationWelcome';
 import SearchablePicker from '@/components/ui/SearchablePicker';
 import { LoadingState, MessageState } from '@/components/ui/StateView';
 import {
@@ -149,7 +150,9 @@ export default function ShopifyIntegrationScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50" edges={['top']}>
-      <EnterpriseHeader onBack icon="shopping-bag" title="Shopify" subtitle="This workspace's own Shopify store." />
+      <EnterpriseHeader onBack icon="shopping-bag" title="Shopify" subtitle="This workspace's own Shopify store.">
+        <IntegrationWelcome provider="shopify" />
+      </EnterpriseHeader>
       {loading ? (
         <LoadingState label="Loading Shopify…" />
       ) : error && !data ? (
